@@ -31,11 +31,7 @@ const getClient = async (userInfo) => {
         const response = await axios.get(url, { headers });
         const clients = response.data.data;
         const client = clients.find((c) => c.email === userInfo.email);
-        if (client) {
-            return client;
-        }
-        return await createClient(userInfo);
-
+        return client;
     } catch (error) {
         console.log(error.response.data);
         return null;
@@ -110,7 +106,6 @@ const createInvoice = async (client, formData) => {
         const response = await axios.post(url, data, { headers });
         return response.data.data;
     } catch (error) {
-
         console.log(error.response.data);
         return null;
     }
@@ -120,14 +115,16 @@ app.post("/survey", async (req, res) => {
     try {
         const data = req.body;
         const formData = data.feature.attributes;
-        const client = await getClient(data.userInfo);
-        const invoice = await createInvoice(client, formData);
+        let client = await getClient(data.userInfo);
+        if (!client) {
+            client = await createClient(data.userInfo);
+        }
+        await createInvoice(client, formData);
         console.log(client);
-        res.send("").status(200);
+        res.status(200).send("");
     } catch (error) {
-
         console.log(error.response.data);
-        res.send("").status(500);
+        res.status(500).send("");
     }
 });
 
