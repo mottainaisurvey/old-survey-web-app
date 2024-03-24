@@ -71,17 +71,21 @@ const createClient = async (userInfo) => {
             email: userInfo.email,
         };
         const response = await axios.post(url, data, { headers });
-        return response.data.data;
+        return response.data.data[0];
     } catch (error) {
         console.log(error.response.data);
         return null;
     }
 };
 
-const createInvoice = async (client, formData) => {
+const createInvoice = async (user, formData) => {
     try {
         const url = "https://api.invoice.ng/v1/invoice/add";
         const token = await getInvoiceToken();
+        let client = await getClient(user);
+        if (!client) {
+            client = await createClient(user);
+        }
         const headers = {
             Authorization: `Bearer ${token}`,
         };
@@ -115,12 +119,8 @@ app.post("/survey", async (req, res) => {
     try {
         const data = req.body;
         const formData = data.feature.attributes;
-        let client = await getClient(data.userInfo);
-        if (!client) {
-            client = await createClient(data.userInfo);
-        }
-        await createInvoice(client, formData);
-        console.log(client);
+       
+        await createInvoice(data.userInfo, formData);
         res.status(200).send("");
     } catch (error) {
         console.log(error.response.data);
