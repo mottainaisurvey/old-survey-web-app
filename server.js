@@ -37,9 +37,9 @@ app.post("/survey", async (req, res) => {
     const formData = data.feature.attributes;
 
     const invoice = await createInvoice(data.userInfo, formData);
-    sendInvoiceSMS(formData, data.userInfo, invoice);
-    sendInvoiceEmail(formData, data.userInfo, invoice);
     res.status(200).send("");
+    sendInvoiceEmail(formData, data.userInfo, invoice);
+    sendInvoiceSMS(formData, data.userInfo, invoice);
 });
 
 /**
