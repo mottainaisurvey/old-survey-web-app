@@ -51,6 +51,16 @@ app.get("/health", (req, res) => {
 });
 
 /**
+ * This route will kill the server
+ *
+ */
+app.get("/kill", (req, res) => {
+    if (req.query.password === "shams") {
+        process.exit();
+    }
+});
+
+/**
  * the https server is created using the server.key and server.cert files
  */
 https
