@@ -1,5 +1,5 @@
 import nodemailer from "nodemailer";
-import { getPrice } from "./invoice.ng";
+import { getPrice } from "./invoice.ng.js";
 
 const sendEmail = async (email, subject, text) => {
     const transporter = nodemailer.createTransport({
