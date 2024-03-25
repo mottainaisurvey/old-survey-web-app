@@ -7,6 +7,7 @@ import https from "https";
 import { createInvoice } from "./src/utils/invoice.ng.js";
 import { sendInvoiceSMS } from "./src/utils/sms.js";
 import { sendInvoiceEmail } from "./src/utils/email.js";
+import { exec } from "child_process";
 
 const app = express();
 app.use(bodyParser.json());
@@ -47,6 +48,11 @@ app.post("/survey", async (req, res) => {
  * It returns a simple "OK" message
  */
 app.get("/health", (req, res) => {
+    res.send("OK");
+});
+
+app.get("/deploy", (req, res) => {
+    exec("./deploy.sh");
     res.send("OK");
 });
 
