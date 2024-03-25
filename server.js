@@ -33,19 +33,13 @@ app.options("/survey", (req, res) => {
  */
 
 app.post("/survey", async (req, res) => {
-    try {
-        const data = req.body;
-        const formData = data.feature.attributes;
+    const data = req.body;
+    const formData = data.feature.attributes;
 
-        const invoice = await createInvoice(data.userInfo, formData);
-        sendInvoiceSMS(formData, data.userInfo, invoice);
-        sendInvoiceEmail(formData, data.userInfo, invoice);
-
-        res.status(200).send("");
-    } catch (error) {
-        console.log(error.response.data);
-        res.status(500).send("");
-    }
+    const invoice = await createInvoice(data.userInfo, formData);
+    sendInvoiceSMS(formData, data.userInfo, invoice);
+    sendInvoiceEmail(formData, data.userInfo, invoice);
+    res.status(200).send("");
 });
 
 /**
