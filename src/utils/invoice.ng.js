@@ -90,7 +90,7 @@ const createInvoice = async (user, formData) => {
             ],
         };
         const response = await axios.post(url, data, { headers });
-        return response.data.invoice;
+        return response.data.invoice[0];
     } catch (error) {
         console.log(error.response.data);
         return null;
