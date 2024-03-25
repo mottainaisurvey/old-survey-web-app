@@ -1,4 +1,5 @@
 import nodemailer from "nodemailer";
+import { getPrice } from "./invoice.ng";
 
 const sendEmail = async (email, subject, text) => {
     const transporter = nodemailer.createTransport({
@@ -28,7 +29,7 @@ const sendInvoiceEmail = (formData, user, invoice) => {
     const message = `🌟 Hello ${user.fullName}! 🌟\n
     Thank you for your commitment to a cleaner environment!\n
     Your recent bin pickups of ${formData.bin_qty_per_pickup} ${formData.bin_type} at building ID #${formData.building_id} are commendable. 🏢♻️\n
-    Your total amount due is ${invoice.total} NGN with a unit price of ${invoice.items[0].rate}NGN . Payment is due by ${invoice.due_date}.\n
+    Your total amount due is ${invoice.total} NGN with a unit price of ${getPrice(formData)}NGN . Payment is due by ${invoice.due_date}.\n
     To continue supporting our cause and make payment easy, click here: https://dashboard.getinvoice.co/app/${invoice.short_code}\n
     Your contribution matters! Together, we're creating a greener future. Let's keep up the great work! 💚🌍\n
     
