@@ -13,6 +13,11 @@ const app = express();
 app.use(bodyParser.json());
 app.use(cors());
 
+app.use((req, res, next) => {
+    console.log(req.method, req.url);
+    next();
+});
+
 /**
  * This is a CORS preflight check
  * It is used to check if the server is willing to accept the request
@@ -48,7 +53,7 @@ app.post("/survey", async (req, res) => {
  * It returns a simple "OK" message
  */
 // app.get("/health", (req, res) => {
-//     res.send("OK"); 
+//     res.send("OK");
 // });
 
 app.post("/deploy", (req, res) => {
@@ -60,7 +65,7 @@ app.post("/deploy", (req, res) => {
         console.log(`stdout: ${stdout}`);
         console.error(`stderr: ${stderr}`);
     });
-    res.status(200).send("Deploying"); 
+    res.status(200).send("Deploying");
 });
 
 /**
