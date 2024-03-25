@@ -32,7 +32,7 @@ const getInvoiceToken = async () => {
         const response = await axios.post(url, queryString.stringify(data), {
             headers,
         });
-
+     
         return response.data.token;
     } catch (error) {
         console.log(error.response.data);
@@ -89,9 +89,11 @@ const createInvoice = async (user, formData) => {
                 },
             ],
         };
+        console.log(data)
         const response = await axios.post(url, data, { headers });
         return response.data.invoice[0];
     } catch (error) {
+        console.log(error)
         console.log(error.response.data);
         return null;
     }
