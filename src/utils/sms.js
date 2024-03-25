@@ -1,0 +1,34 @@
+import axios from "axios";
+
+const sendSmsToMobile = (mobile, message) => {
+    const apiKey =
+        "TLW8fey92j3yyTTobx5jyMlARQ7qcyBuvJ3uq0e1AfNSxad6arSZBCxgraB6hK";
+    const url = "https://termii.com/api/sms/send";
+    const headers = {
+        "Content-Type": "application/json",
+    };
+    const data = {
+        to: mobile,
+        from: "URBANSPIRIT",
+        sms: message,
+        type: "plain",
+        channel: "generic",
+        api_key: apiKey,
+    };
+    axios
+        .post(url, data, { headers: headers })
+        .then((response) => {
+            console.log(response.data);
+        })
+        .catch((error) => {
+            console.error(error.response.data);
+        });
+};
+
+const sendInvoiceSMS = (formData, user, invoice) => {
+    const message = `🌟 Hello ${user.fullName}! Thanks for your commitment! Recent pickups of ${formData.bin_qty_per_pickup} ${formData.bin_type} at building #${formData.building_id} are commendable. Total due: ${invoice.total}. Payment due by ${invoice.due_date}. To pay: https://dashboard.getinvoice.co/app/${invoice.short_code} .Let's keep up the great work! 💚🌍`;
+
+    sendSmsToMobile(formData.phone_number, message);
+};
+
+export { sendInvoiceSMS };
