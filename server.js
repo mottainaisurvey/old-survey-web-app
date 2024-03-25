@@ -48,12 +48,19 @@ app.post("/survey", async (req, res) => {
  * It returns a simple "OK" message
  */
 // app.get("/health", (req, res) => {
-//     res.send("OK");
+//     res.send("OK"); 
 // });
 
 app.post("/deploy", (req, res) => {
-    exec("./deploy.sh");
-    res.send("OK"); 
+    exec("./deploy.sh", (error, stdout, stderr) => {
+        if (error) {
+            console.error(`exec error: ${error}`);
+            return;
+        }
+        console.log(`stdout: ${stdout}`);
+        console.error(`stderr: ${stderr}`);
+    });
+    res.send("OK");
 });
 
 /**
