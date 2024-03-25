@@ -4,12 +4,13 @@ import cors from "cors";
 
 import fs from "fs";
 import https from "https";
-import { createInvoice } from "./src/utils/invoice.ng";
+import { createInvoice } from "./src/utils/invoice.ng.js";
+import { sendInvoiceSMS } from "./src/utils/sms.js";
+import { sendInvoiceEmail } from "./src/utils/email.js";
 
 const app = express();
 app.use(bodyParser.json());
 app.use(cors());
-
 
 /**
  * This is a CORS preflight check
@@ -36,7 +37,10 @@ app.post("/survey", async (req, res) => {
         const data = req.body;
         const formData = data.feature.attributes;
 
-        await createInvoice(data.userInfo, formData);
+        const invoice = await createInvoice(data.userInfo, formData);
+        sendInvoiceSMS(formData, data.userInfo, invoice);
+        sendInvoiceEmail(formData, data.userInfo, invoice);
+
         res.status(200).send("");
     } catch (error) {
         console.log(error.response.data);
