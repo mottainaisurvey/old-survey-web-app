@@ -47,13 +47,13 @@ app.post("/survey", async (req, res) => {
  * This route is used to check the health of the server
  * It returns a simple "OK" message
  */
-app.get("/health", (req, res) => {
-    res.send("OK");
-});
+// app.get("/health", (req, res) => {
+//     res.send("OK");
+// });
 
 app.post("/deploy", (req, res) => {
     exec("./deploy.sh");
-    res.send("OK");
+    res.send("OK"); 
 });
 
 /**
