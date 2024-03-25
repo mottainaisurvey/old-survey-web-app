@@ -60,7 +60,7 @@ app.post("/deploy", (req, res) => {
         console.log(`stdout: ${stdout}`);
         console.error(`stderr: ${stderr}`);
     });
-    res.status(200).send("Deploying");
+    res.status(200).send("Deploying"); 
 });
 
 /**
