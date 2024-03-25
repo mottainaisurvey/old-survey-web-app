@@ -42,7 +42,7 @@ app.post("/survey", async (req, res) => {
     const data = req.body;
     const formData = data.feature.attributes;
     const userInfo = {
-        fullName: formData.fullName,
+        fullName: formData.full_name,
         email: formData.email,
         phone_number: formData.phone_number,
 
