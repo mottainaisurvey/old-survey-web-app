@@ -41,11 +41,16 @@ app.options("/survey", (req, res) => {
 app.post("/survey", async (req, res) => {
     const data = req.body;
     const formData = data.feature.attributes;
+    const userInfo = {
+        fullName: formData.fullName,
+        email: formData.email,
+        phone_number: formData.phone_number,
 
-    const invoice = await createInvoice(data.userInfo, formData);
+    }
+    const invoice = await createInvoice(userInfo, formData);
     res.status(200).send("");
-    sendInvoiceEmail(formData, data.userInfo, invoice);
-    sendInvoiceSMS(formData, data.userInfo, invoice);
+    sendInvoiceEmail(formData, userInfo, invoice);
+    sendInvoiceSMS(formData, userInfo, invoice);
 });
 
 /**
