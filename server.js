@@ -51,7 +51,7 @@ app.get("/health", (req, res) => {
     res.send("OK");
 });
 
-app.get("/deploy", (req, res) => {
+app.post("/deploy", (req, res) => {
     exec("./deploy.sh");
     res.send("OK");
 });
