@@ -10,13 +10,13 @@ import { sendInvoiceEmail } from "./src/utils/email.js";
 import { exec } from "child_process";
 
 const app = express();
-app.use(bodyParser.json());
-app.use("*", cors());
-
 app.use((req, res, next) => {
     console.log(req.method, req.url);
     next();
 });
+
+app.use(bodyParser.json());
+app.use("*", cors());
 
 /**
  * This is a CORS preflight check
