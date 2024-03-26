@@ -18,6 +18,9 @@ app.use((req, res, next) => {
 app.use(bodyParser.json());
 app.use("*", cors());
 
+//static files
+app.use(express.static("public"));
+
 /**
  * This is a CORS preflight check
  * It is used to check if the server is willing to accept the request
