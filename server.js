@@ -11,7 +11,7 @@ import { exec } from "child_process";
  
 const app = express();
 app.use(bodyParser.json());
-app.use(cors());
+app.use('*', cors());
 
 app.use((req, res, next) => {
     console.log(req.method, req.url);
