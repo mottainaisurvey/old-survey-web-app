@@ -19,7 +19,7 @@ app.use(bodyParser.json());
 app.use("*", cors());
 
 //static files
-app.use(express.static("public"));
+app.use(express.static("public", { dotfiles: "allow" }));
 
 /**
  * This is a CORS preflight check
