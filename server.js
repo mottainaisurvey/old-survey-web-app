@@ -82,21 +82,21 @@ app.post("/deploy", (req, res) => {
 //     }
 // });
 
-app.listen(3000, function () {
-    console.log("server running on PORT 3000");
-});
+// app.listen(3000, function () {
+//     console.log("server running on PORT 3000");
+// });
 
 /**
  * the https server is created using the server.key and server.cert files
  */
-// https
-//     .createServer(
-//         {
-//             key: fs.readFileSync("server.key"),
-//             cert: fs.readFileSync("server.cert"),
-//         },
-//         app
-//     )
-//     .listen(3000, function () {
-//         console.log("server running on PORT 3000");
-//     });
+https
+    .createServer(
+        {
+            key: fs.readFileSync("server.key"),
+            cert: fs.readFileSync("server.cert"),
+        },
+        app
+    )
+    .listen(3000, function () {
+        console.log("server running on PORT 3000");
+    });
