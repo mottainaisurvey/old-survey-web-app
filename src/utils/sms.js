@@ -14,7 +14,7 @@ const sendSmsToMobile = (mobile, message) => {
         from: "URBANSPIRIT",
         sms: message,
         type: "plain",
-        channel: "generic",
+        channel: "dnd",
         api_key: apiKey,
     };
     axios
