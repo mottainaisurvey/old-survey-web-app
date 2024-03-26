@@ -8,10 +8,10 @@ import { createInvoice } from "./src/utils/invoice.ng.js";
 import { sendInvoiceSMS } from "./src/utils/sms.js";
 import { sendInvoiceEmail } from "./src/utils/email.js";
 import { exec } from "child_process";
- 
+
 const app = express();
 app.use(bodyParser.json());
-app.use('*', cors());
+app.use("*", cors());
 
 app.use((req, res, next) => {
     console.log(req.method, req.url);
@@ -45,8 +45,7 @@ app.post("/survey", async (req, res) => {
         fullName: formData.full_name,
         email: formData.email,
         phone_number: formData.phone_number,
-
-    }
+    };
     const invoice = await createInvoice(userInfo, formData);
     res.status(200).send("");
     sendInvoiceEmail(formData, userInfo, invoice);
@@ -83,17 +82,21 @@ app.post("/deploy", (req, res) => {
 //     }
 // });
 
+app.listen(3000, function () {
+    console.log("server running on PORT 3000");
+});
+
 /**
  * the https server is created using the server.key and server.cert files
  */
-https
-    .createServer(
-        {
-            key: fs.readFileSync("server.key"),
-            cert: fs.readFileSync("server.cert"),
-        },
-        app
-    )
-    .listen(3000, function () {
-        console.log("server running on PORT 3000");
-    });
+// https
+//     .createServer(
+//         {
+//             key: fs.readFileSync("server.key"),
+//             cert: fs.readFileSync("server.cert"),
+//         },
+//         app
+//     )
+//     .listen(3000, function () {
+//         console.log("server running on PORT 3000");
+//     });
