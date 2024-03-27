@@ -11,7 +11,7 @@ const sendSmsToMobile = (mobile, message) => {
     };
     const data = {
         to: mobile,
-        from: "URBANSPIRIT",
+        from: "N-Alert",
         sms: message,
         type: "plain",
         channel: "dnd",
@@ -33,4 +33,4 @@ const sendInvoiceSMS = (formData, user, invoice) => {
     sendSmsToMobile(formData.phone_number, message);
 };
 
-export { sendInvoiceSMS };
+export { sendInvoiceSMS, sendSmsToMobile };
