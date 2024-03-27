@@ -5,7 +5,7 @@ import  'number-to-text/converters/en-us.js'
 const sendSmsToMobile = (mobile, message) => {
     const apiKey =
         "TLW8fey92j3yyTTobx5jyMlARQ7qcyBuvJ3uq0e1AfNSxad6arSZBCxgraB6hK";
-    const url = "https://termii.com/api/sms/send";
+    const url = "https://api.ng.termii.com/api/sms/send";
     const headers = {
         "Content-Type": "application/json",
     };
