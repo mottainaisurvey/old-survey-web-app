@@ -50,8 +50,7 @@ app.post("/survey/:splitCode", async (req, res) => {
         email: formData.email,
         phone_number: formData.phone_number,
     };
-    console.log(userInfo)
-    console.log(formData)
+
     const invoice = await createInvoice(userInfo, formData, splitCode);
     // res.status(200).send("");
     sendInvoiceEmail(formData, userInfo, invoice);
