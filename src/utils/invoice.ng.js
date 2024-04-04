@@ -55,6 +55,7 @@ const createInvoice = async (user, formData, splitCode) => {
         if (!client) {
             client = await createClient(user);
         }
+        console.log(client)
         const headers = {
             Authorization: `Bearer ${token}`,
         };
@@ -77,7 +78,6 @@ const createInvoice = async (user, formData, splitCode) => {
         const response = await axios.post(url, data, { headers });
         return response.data.data;
     } catch (error) {
-        console.log(error)
         console.log(error.response.data);
         return null;
     }
