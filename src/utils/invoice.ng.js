@@ -20,9 +20,9 @@ const getClient = async (userInfo) => {
     }
 };
 
-const getInvoiceToken = async () => {
+const getInvoiceToken = () => {
     return "PAYSTACK_KEY2_REDACTED"
-};
+};  
 
 const createClient = async (userInfo) => {
     try {
