@@ -48,7 +48,8 @@ const createClient = async (userInfo) => {
 const createInvoice = async (user, formData, splitCode) => {
     try {
         const url = "https://api.paystack.co/paymentrequest";
-        const token = await getInvoiceToken();
+        const token = getInvoiceToken();
+        console.log(token)
         let client = await getClient(user);
         const perUnitPrice = getPrice(formData);
         if (!client) {
