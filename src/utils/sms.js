@@ -1,6 +1,6 @@
 import axios from "axios";
 import numberToText from "number-to-text";
-import  'number-to-text/converters/en-us.js'
+import 'number-to-text/converters/en-us.js'
 
 const sendSmsToMobile = (mobile, message) => {
     const apiKey =
@@ -28,7 +28,7 @@ const sendSmsToMobile = (mobile, message) => {
 };
 
 const sendInvoiceSMS = (formData, user, invoice) => {
-    const message = `Hello ${user.fullName}! Thanks for your commitment! Recent pickups of ${numberToText.convertToText(formData.bin_qty_per_pickup)} ${formData.bin_type} at building #${formData.building_id} are commendable. Total due: ${invoice.total}. Payment due by ${invoice.due_date}. To pay: https://dashboard.getinvoice.co/app/${invoice.short_code} .Let's keep up the great work!`;
+    const message = `Hello ${user.fullName}! Thanks for your commitment! Recent pickups of ${numberToText.convertToText(formData.bin_qty_per_pickup)} ${formData.bin_type} at building #${formData.building_id} are commendable. Total due: ${invoice.amount}. Payment due by ${moment(invoice.due_date).format("YYYY-MM-DD")}. To pay: https://paystack.com/pay/${invoice.request_code} .Let's keep up the great work!`;
 
     sendSmsToMobile(formData.phone_number, message);
 };

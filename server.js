@@ -41,15 +41,16 @@ app.options("/survey", (req, res) => {
  * It receives the survey data and creates an invoice
  */
 
-app.post("/survey", async (req, res) => {
+app.post("/survey/:splitCode", async (req, res) => {
     const data = req.body;
     const formData = data.feature.attributes;
+    const splitCode = req.params.splitCode;
     const userInfo = {
         fullName: formData.full_name,
         email: formData.email,
         phone_number: formData.phone_number,
     };
-    const invoice = await createInvoice(userInfo, formData);
+    const invoice = await createInvoice(userInfo, formData, splitCode);
     res.status(200).send("");
     sendInvoiceEmail(formData, userInfo, invoice);
     sendInvoiceSMS(formData, userInfo, invoice);
