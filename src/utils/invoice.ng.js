@@ -11,7 +11,7 @@ const getClient = async (userInfo) => {
         };
         const response = await axios.get(url, { headers });
         if (response.status === 200) {
-            return response.data;
+            return response.data.data;
         }
         return null;
     } catch (error) {
