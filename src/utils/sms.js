@@ -29,7 +29,7 @@ const sendSmsToMobile = (mobile, message) => {
 };
 
 const sendInvoiceSMS = (formData, user, invoice) => {
-    const message = `Hello ${user.fullName}! Thanks for your commitment! Recent pickups of ${numberToText.convertToText(formData.bin_qty_per_pickup)} ${formData.bin_type} at building #${formData.building_id} are commendable. Total due: ${invoice.amount}. Payment due by ${moment(invoice.due_date).format("YYYY-MM-DD")}. To pay: https://paystack.com/pay/${invoice.request_code} .Let's keep up the great work!`;
+    const message = `Hello ${user.fullName}! Thanks for your commitment! Recent pickups of ${numberToText.convertToText(formData.bin_qty_per_pickup)} ${formData.bin_type} at building #${formData.building_id} are commendable. Total due: ${invoice.amount / 100}. Payment due by ${moment(invoice.due_date).format("YYYY-MM-DD")}. To pay: https://paystack.com/pay/${invoice.request_code} .Let's keep up the great work!`;
 
     sendSmsToMobile(formData.phone_number, message);
 };
