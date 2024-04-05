@@ -52,7 +52,7 @@ app.post("/survey/:splitCode", async (req, res) => {
     };
 
     const invoice = await createInvoice(userInfo, formData, splitCode);
-    // res.status(200).send("");
+     res.status(200).send("");
     sendInvoiceEmail(formData, userInfo, invoice);
     sendInvoiceSMS(formData, userInfo, invoice);
 });
