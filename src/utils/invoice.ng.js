@@ -63,7 +63,7 @@ const createInvoice = async (user, formData, splitCode) => {
         let data = {
             description: "Waste Disposal Service",
             line_items: [
-                { name: formData.bin_type, amount: perUnitPrice * 1, quantity: formData.bin_qty_per_pickup * 1 },
+                { name: formData.bin_type, amount: perUnitPrice * 100, quantity: formData.bin_qty_per_pickup * 1 },
             ],
             customer: client.customer_code,
             due_date: moment().add(2, "days").format("YYYY-MM-DD")
