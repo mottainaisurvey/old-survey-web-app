@@ -68,6 +68,7 @@ const createInvoice = async (user, formData, splitCode) => {
             customer: client.customer_code,
             due_date: moment().add(2, "days").format("YYYY-MM-DD")
         }
+        console.log(data)
         if (splitCode) {
             data = {
                 ...data,
