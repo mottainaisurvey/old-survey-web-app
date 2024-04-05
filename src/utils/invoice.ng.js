@@ -22,7 +22,7 @@ const getClient = async (userInfo) => {
 
 const getInvoiceToken = () => {
     return "PAYSTACK_KEY2_REDACTED"
-};  
+};
 
 const createClient = async (userInfo) => {
     try {
@@ -63,7 +63,7 @@ const createInvoice = async (user, formData, splitCode) => {
         let data = {
             description: "Waste Disposal Service",
             line_items: [
-                { name: formData.bin_type, amount: perUnitPrice * formData.bin_qty_per_pickup },
+                { name: formData.bin_type, amount: perUnitPrice, amount: formData.bin_qty_per_pickup },
             ],
             customer: client.customer_code,
             due_date: moment().add(2, "days").format("YYYY-MM-DD")
