@@ -41,10 +41,18 @@ app.options("/survey", (req, res) => {
  * It receives the survey data and creates an invoice
  */
 
-app.post("/survey/:splitCode", async (req, res) => {
+app.post("/survey/:splitCodeResidential/:splitCodeCommercial", async (req, res) => {
     const data = req.body;
     const formData = data.feature.attributes;
-    const splitCode = req.params.splitCode;
+    const splitCodeResidential = req.params.splitCodeResidential;
+    const splitCodeCommercial = req.params.splitCodeCommercial;
+    let splitCode = '';
+    if (formData.customer_type === "residential") {
+        splitCode = splitCodeResidential
+    } else {
+        splitCode = splitCodeCommercial;
+    }
+
     const userInfo = {
         fullName: formData.full_name,
         email: formData.email,
