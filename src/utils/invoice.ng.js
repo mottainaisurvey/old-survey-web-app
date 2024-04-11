@@ -51,8 +51,6 @@ const createInvoice = async (user, formData, splitCode) => {
         const token = getInvoiceToken();
         let client = await getClient(user);
         const perUnitPrice = getPrice(formData);
-        console.log(perUnitPrice)
-        console.log(perUnitPrice * formData.bin_qty_per_pickup)
         if (!client) {
             client = await createClient(user);
         }
@@ -66,6 +64,8 @@ const createInvoice = async (user, formData, splitCode) => {
                 { name: formData.bin_type, amount: perUnitPrice * 100, quantity: formData.bin_qty_per_pickup * 1 },
             ],
             customer: client.customer_code,
+            send_notification: false,
+            description: `Your Bulliding ID is #${formData.building_id}`,
             due_date: moment().add(2, "days").format("YYYY-MM-DD")
         }
         console.log(data)
