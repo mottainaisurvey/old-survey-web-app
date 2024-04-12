@@ -10,6 +10,7 @@ const sendSmsToMobile = (mobile, message) => {
     const headers = {
         "Content-Type": "application/json",
     };
+
     const data = {
         to: mobile,
         from: "N-Alert",
@@ -29,9 +30,13 @@ const sendSmsToMobile = (mobile, message) => {
 };
 
 const sendInvoiceSMS = (formData, user, invoice) => {
+    let mobileNumber = formData.phone_number;
+    if (mobileNumber.startsWith("0") && mobileNumber.length <= 11) {
+        mobileNumber = `+234${mobileNumber.slice(1)}`
+    }
+
     const message = `Hello ${user.fullName}! Thanks for your commitment! Recent pickups of ${numberToText.convertToText(formData.bin_qty_per_pickup)} ${formData.bin_type} at building #${formData.building_id} are commendable. Total due: ${invoice.amount / 100}. Payment due by ${moment(invoice.due_date).format("YYYY-MM-DD")}. To pay: https://paystack.com/pay/${invoice.request_code} .Let's keep up the great work!`;
-    console.log(message)
-    sendSmsToMobile(formData.phone_number, message);
+    sendSmsToMobile(mobileNumber, message);
 };
 
 export { sendInvoiceSMS, sendSmsToMobile };
