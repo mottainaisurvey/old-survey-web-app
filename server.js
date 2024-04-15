@@ -8,8 +8,17 @@ import { createInvoice } from "./src/utils/invoice.ng.js";
 import { sendInvoiceSMS } from "./src/utils/sms.js";
 import { sendInvoiceEmail } from "./src/utils/email.js";
 import { exec } from "child_process";
+import router from "./src/Routes/V1/route.js";
+import mongoose from "mongoose";
 
 const app = express();
+
+mongoose.connect("mongodb://localhost:27017/arcgis").then(() => {
+    console.log("Connected to the database");
+}).catch((err) => {
+    console.error("Error connecting to the database", err);
+});
+
 app.use((req, res, next) => {
     console.log(req.method, req.url);
     next();
@@ -20,6 +29,10 @@ app.use("*", cors());
 
 //static files
 app.use(express.static("public", { dotfiles: "allow" }));
+
+
+app.use('/', router);
+
 
 /**
  * This is a CORS preflight check
@@ -60,7 +73,7 @@ app.post("/survey/:splitCodeResidential/:splitCodeCommercial", async (req, res) 
     };
 
     const invoice = await createInvoice(userInfo, formData, splitCode);
-     res.status(200).send("");
+    res.status(200).send("");
     sendInvoiceEmail(formData, userInfo, invoice);
     sendInvoiceSMS(formData, userInfo, invoice);
 });
