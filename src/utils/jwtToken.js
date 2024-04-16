@@ -13,7 +13,12 @@ const createJwtToken = (user) => {
 
 const verifyToken = (token) => {
     let t = token.split('Bearer ')[1];
-    return jwt.verify(t, 'sjdhasjkdhaskj');
+    try {
+        const tokenVerified = jwt.verify(t, 'sjdhasjkdhaskj');
+        return tokenVerified;
+    } catch (err) {
+        return null;
+    }
 }
 
 export { createJwtToken, verifyToken };
