@@ -1,6 +1,10 @@
 import mongoose from "mongoose";
 
 const formSubmissionSchema = new mongoose.Schema({
+    formId: {
+        type: String,
+        required: true
+    },
     supervisorId: {
         type: String,
         required: true
@@ -27,7 +31,7 @@ const formSubmissionSchema = new mongoose.Schema({
         type: Number,
         required: true
     },
-    buldingId:{
+    buildingId:{
         type: String,
         required: true
     },
@@ -43,3 +47,7 @@ const formSubmissionSchema = new mongoose.Schema({
         type: String,
     },
 })
+
+const FormSubmission = mongoose.model('FormSubmission', formSubmissionSchema);
+
+export default FormSubmission;

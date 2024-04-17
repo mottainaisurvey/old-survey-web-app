@@ -10,8 +10,10 @@ import { sendInvoiceEmail } from "./src/utils/email.js";
 import { exec } from "child_process";
 import router from "./src/Routes/V1/route.js";
 import mongoose from "mongoose";
+import path from "path";
 
 const app = express();
+const __dirname = path.resolve();
 
 mongoose.connect("mongodb://localhost:27017/arcgis").then(() => {
     console.log("Connected to the database");
@@ -28,8 +30,6 @@ app.use(bodyParser.json());
 app.use("*", cors());
 
 //static files
-app.use(express.static("public", { dotfiles: "allow" }));
-
 
 app.use('/', router);
 
