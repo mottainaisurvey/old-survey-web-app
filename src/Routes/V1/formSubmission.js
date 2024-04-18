@@ -29,9 +29,9 @@ formsSubmissionRouter.post('/', validate(formSubmissionSchema), checkAuth("user"
         email: req.user.email,
         phone_number: req.user.phone,
     };
-    console.log(formData.customer_type)
-
-    console.log(formData)
+    
+    formData.email = req.user.email;
+    formData.phone_number = req.user.phone;
     const invoice = await createInvoice(userInfo, formData, splitCode);
     sendInvoiceEmail(formData, userInfo, invoice);
     sendInvoiceSMS(formData, userInfo, invoice);
