@@ -12,10 +12,6 @@ const router = express.Router();
 
 const defaultRoutes = [ 
     {
-        path: '/',
-        route: healthRouter,
-    },
-    {
         path: '/users',
         route: userRouter,
     },
