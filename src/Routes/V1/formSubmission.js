@@ -38,7 +38,8 @@ formsSubmissionRouter.post('/', validate(formSubmissionSchema), checkAuth("user"
     res.status(201).send({
         status: 'success',
         message: 'Form submitted successfully',
-        form: formSubmission
+        form: formSubmission,
+        invoice: invoice
     });
 }));
 
