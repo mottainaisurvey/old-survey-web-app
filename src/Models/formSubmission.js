@@ -13,29 +13,29 @@ const formSubmissionSchema = new mongoose.Schema({
         type: String,
         required: true
     },
-    customerType:{
+    customerType: {
         type: String,
         required: true
     },
-    binType:{
+    binType: {
         type: String,
         required: true
     },
-    wheelieBinType:{
+    wheelieBinType: {
         type: String,
     },
-    wheeliePriceCustom:{
+    wheeliePriceCustom: {
         type: String,
     },
-    binQuantity:{
+    binQuantity: {
         type: Number,
         required: true
     },
-    buildingId:{
+    buildingId: {
         type: String,
         required: true
     },
-    pickUpDate:{
+    pickUpDate: {
         type: String,
         required: true
     },
@@ -45,6 +45,10 @@ const formSubmissionSchema = new mongoose.Schema({
     },
     incidentReport: {
         type: String,
+    },
+    userId: {
+        type: String,
+        required: true
     },
 })
 

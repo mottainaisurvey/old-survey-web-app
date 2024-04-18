@@ -10,7 +10,7 @@ const __dirname = path.resolve();
 const router = express.Router();
 
 
-const defaultRoutes = [
+const defaultRoutes = [ 
     {
         path: '/',
         route: healthRouter,
@@ -35,7 +35,7 @@ const defaultRoutes = [
 ];
 
 defaultRoutes.forEach((route) => {
-    console.log(route);
+    console.log({path:route.path});    
     router.use(route.path, route.route);
 });
 

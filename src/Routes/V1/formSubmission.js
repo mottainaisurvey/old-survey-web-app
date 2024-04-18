@@ -4,13 +4,37 @@ import formSubmissionSchema from '../../Validation/formSubmission.js';
 import FormSubmission from '../../Models/formSubmission.js';
 import checkAuth from '../../Middlewares/AuthUser.js';
 import catchAsync from '../../utils/cacheAsync.js';
+import { createInvoice } from '../../utils/invoice.ng.js';
+import { sendInvoiceEmail } from '../../utils/email.js';
+import { sendInvoiceSMS } from '../../utils/sms.js';
+import transfomFormData from '../../Transformers/formData.js';
+import Form from '../../Models/form.js';
 
 const formsSubmissionRouter = express.Router();
 
 
 formsSubmissionRouter.post('/', validate(formSubmissionSchema), checkAuth("user", 'admin'), catchAsync(async (req, res) => {
-    const formSubmission = new FormSubmission(req.body);
+    const formSubmission = new FormSubmission({ ...req.body, userId: req.user.id });
     await formSubmission.save();
+    const formData = transfomFormData(req.body);
+    const form = await Form.findOne({ _id: formData.formId });
+    let splitCode = "";
+    if (formData.customer_type === "residential") {
+        splitCode = form.ResidintaialSplitCode
+    } else {
+        splitCode = form.ComericalSplitCode;
+    }
+    const userInfo = {
+        fullName: req.user.fullName,
+        email: req.user.email,
+        phone_number: req.user.phone,
+    };
+    console.log(formData.customer_type)
+
+    console.log(formData)
+    const invoice = await createInvoice(userInfo, formData, splitCode);
+    sendInvoiceEmail(formData, userInfo, invoice);
+    sendInvoiceSMS(formData, userInfo, invoice);
     res.status(201).send({
         status: 'success',
         message: 'Form submitted successfully',

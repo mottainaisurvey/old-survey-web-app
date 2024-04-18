@@ -54,6 +54,7 @@ const createInvoice = async (user, formData, splitCode) => {
         if (!client) {
             client = await createClient(user);
         }
+        console.log(client)
         const headers = {
             Authorization: `Bearer ${token}`,
         };
@@ -68,7 +69,6 @@ const createInvoice = async (user, formData, splitCode) => {
             description: `Your Bulliding ID is #${formData.building_id}`,
             due_date: moment().add(2, "days").format("YYYY-MM-DD")
         }
-        console.log(data)
         if (splitCode) {
             data = {
                 ...data,
@@ -88,7 +88,7 @@ const getPrice = (formData) => {
     switch (formData.bin_type) {
         case "240 LITRE WHEELIE BIN":
             if (formData.if_wheelie_bin_is_it === "Residential") {
-                return 2000;
+                return 2500;
             } else if (formData.if_wheelie_bin_is_it === "Commercial") {
                 return 7500;
             } else if (formData.if_wheelie_bin_is_it === "Restaurant") {
@@ -96,7 +96,7 @@ const getPrice = (formData) => {
             } else if (formData.if_wheelie_bin_is_it === "Hotel") {
                 return 4500;
             } else {
-                return 2000;
+                return 2500;
             }
         case "MAMMOTH (1100 LITRE)":
             return 35000;
@@ -114,7 +114,7 @@ const getPrice = (formData) => {
         case "27 CBM COMPACTOR_":
             return 380000;
         default:
-            return 2000;
+            return 2500;
     }
 };
 

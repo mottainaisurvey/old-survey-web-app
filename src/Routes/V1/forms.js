@@ -6,6 +6,10 @@ import { formAssignUserSchema, formSchema } from '../../Validation/form.js';
 import checkAuth from '../../Middlewares/AuthUser.js';
 import User from '../../Models/user.js';
 import transfomUser from '../../Transformers/userTransformer.js';
+import FormSubmission from '../../Models/formSubmission.js';
+import { createInvoice } from '../../utils/invoice.ng.js';
+import { sendInvoiceEmail } from '../../utils/email.js';
+import { sendInvoiceSMS } from '../../utils/sms.js';
 const formsRouter = express.Router();
 
 formsRouter.get('/', checkAuth("admin"), catchAsync(async (req, res) => {
@@ -16,9 +20,9 @@ formsRouter.get('/', checkAuth("admin"), catchAsync(async (req, res) => {
     });
 }))
 
-formsRouter.get('/me', checkAuth("user","admin"), catchAsync(async (req, res) => {
+formsRouter.get('/me', checkAuth("user", "admin"), catchAsync(async (req, res) => {
     let forms = await Form.find({});
-    forms.filter(form => form.AssignedUsers.includes(req.user.id));
+    forms = forms.filter(form => form.AssignedUsers.includes(req.user.id));
     res.send({
         forms,
         message: 'Forms fetched successfully'
@@ -28,17 +32,26 @@ formsRouter.get('/me', checkAuth("user","admin"), catchAsync(async (req, res) =>
 formsRouter.get('/:id', checkAuth("admin"), catchAsync(async (req, res) => {
     const id = req.params.id;
     const form = await Form.find({ _id: id });
+    if (form.length === 0) {
+        return res.status(404).send({
+            error: 'Form not found'
+        });
+    }
     const users = await User.find({ _id: { $in: form[0].AssignedUsers } });
     form[0].AssignedUsers = users.map(user => { return transfomUser(user) });
+    const formNew = form[0].toObject();
+    const Submissions = await FormSubmission.find({ formId: id })
+    formNew.Submissions = Submissions;
 
     res.send({
-        form: form[0],
+        form: formNew,
         message: 'Forms fetched successfully'
     });
 }))
 
 formsRouter.post('/', validate(formSchema), checkAuth("admin"), catchAsync(async (req, res) => {
     const form = new Form(req.body);
+    const formData = req.body;
     res.status(201).send(await form.save());
 }))
 
