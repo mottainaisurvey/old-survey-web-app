@@ -104,7 +104,7 @@ formsRouter.post('/assign/:id', validate(formAssignUserSchema), checkAuth("admin
     });
 
     const updatedForm = await Form.updateOne({ _id: req.params.id }, { AssignedUsers: usersAlreadyAssigned });
-    res.send.status(201).send(updatedForm);
+    res.status(201).send(updatedForm);
 
 }))
 
