@@ -15,7 +15,7 @@ import path from "path";
 const app = express();
 const __dirname = path.resolve();
 
-mongoose.connect("mongodb://localhost:27017/arcgis").then(() => {
+mongoose.connect("mongodb://127.0.0.1:27017/arcgis").then(() => {
     console.log("Connected to the database");
 }).catch((err) => {
     console.error("Error connecting to the database", err);
