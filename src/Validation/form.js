@@ -2,8 +2,7 @@ import Joi from 'joi';
 
 const formSchema = Joi.object({
   Name: Joi.string().required(),
-  ComericalSplitCode: Joi.string().required(),
-  ResidintaialSplitCode: Joi.string().required(),
+  Link: Joi.string().required(),
   AssignedUsers: Joi.array().items(Joi.string()).optional(),
 });
 

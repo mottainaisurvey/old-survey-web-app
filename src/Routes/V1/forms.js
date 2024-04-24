@@ -26,29 +26,31 @@ formsRouter.get('/me', checkAuth("user", "admin"), catchAsync(async (req, res) =
     });
 }))
 
-formsRouter.get('/:id', checkAuth("admin"), catchAsync(async (req, res) => {
+formsRouter.get('/:id', checkAuth("user", 'admin'), catchAsync(async (req, res) => {
     const id = req.params.id;
-    const form = await Form.find({ _id: id });
+    const form = await Form.findOne({ _id: id });
+    if (!form.AssignedUsers.includes(req.user.id)) {
+        return res.status(403).send({
+            error: 'You are not authorized to view this form'
+        });
+    }
     if (form.length === 0) {
         return res.status(404).send({
             error: 'Form not found'
         });
     }
-    const users = await User.find({ _id: { $in: form[0].AssignedUsers } });
-    form[0].AssignedUsers = users.map(user => { return transfomUser(user) });
-    const formNew = form[0].toObject();
-    const Submissions = await FormSubmission.find({ formId: id })
-    formNew.Submissions = Submissions;
-
+    const users = await User.find({ _id: { $in: form.AssignedUsers } });
+    form.AssignedUsers = users.map(user => { return transfomUser(user) });
+    console.log(form)
     res.send({
-        form: formNew,
+        form: form,
         message: 'Forms fetched successfully'
     });
 }))
 
 formsRouter.post('/', validate(formSchema), checkAuth("admin"), catchAsync(async (req, res) => {
-    const form = new Form(req.body);
     const formData = req.body;
+    const form = new Form(formData);
     res.status(201).send(await form.save());
 }))
 

@@ -5,11 +5,7 @@ const formSchema = new mongoose.Schema({
         type: String,
         required: true
     },
-    ComericalSplitCode: {
-        type: String,
-        required: true
-    },
-    ResidintaialSplitCode: {
+    Link: {
         type: String,
         required: true
     },
