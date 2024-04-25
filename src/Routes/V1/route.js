@@ -15,10 +15,10 @@ const defaultRoutes = [
         path: '/users',
         route: userRouter,
     },
-    {
-        path: '/forms',
-        route: formsRouter,
-    },
+    // {
+    //     path: '/forms',
+    //     route: formsRouter,
+    // },
     {
         path: '/files',
         route: filesRouter,
