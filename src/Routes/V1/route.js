@@ -23,11 +23,11 @@ const defaultRoutes = [
         path: '/files',
         route: filesRouter,
     },
-    {
-        path: '/forms/submit',
-        route: formsSubmissionRouter,
+    // {
+    //     path: '/forms/submit',
+    //     route: formsSubmissionRouter,
 
-    }
+    // }
 ];
 
 defaultRoutes.forEach((route) => {
