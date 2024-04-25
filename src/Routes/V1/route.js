@@ -8,7 +8,7 @@ import formsSubmissionRouter from './formSubmission.js';
 
 const __dirname = path.resolve();
 const router = express.Router();
-
+const buildPath = path.normalize(path.join(__dirname, '/public'));
 
 const defaultRoutes = [
     {
