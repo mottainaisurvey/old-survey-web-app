@@ -10,7 +10,7 @@ const __dirname = path.resolve();
 const router = express.Router();
 
 
-const defaultRoutes = [ 
+const defaultRoutes = [
     {
         path: '/users',
         route: userRouter,
@@ -31,11 +31,14 @@ const defaultRoutes = [
 ];
 
 defaultRoutes.forEach((route) => {
-    console.log({path:route.path});    
+    console.log({ path: route.path });
     router.use(route.path, route.route);
 });
 
 router.use('/uploads', express.static(path.join(__dirname, '/uploads')));
 router.use(express.static("public", { dotfiles: "allow" }));
+router.get('(/*)?', async (req, res, next) => {
+    res.sendFile(path.join(buildPath, 'index.html'));
+});
 
 export default router;
