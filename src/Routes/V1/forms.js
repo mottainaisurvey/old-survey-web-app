@@ -29,7 +29,7 @@ formsRouter.get('/me', checkAuth("user", "admin"), catchAsync(async (req, res) =
 formsRouter.get('/:id', checkAuth("user", 'admin'), catchAsync(async (req, res) => {
     const id = req.params.id;
     const form = await Form.findOne({ _id: id });
-    if (!form.AssignedUsers.includes(req.user.id)) {
+    if (req.user.role !== "admin" && !form.AssignedUsers.includes(req.user.id)) {
         return res.status(403).send({
             error: 'You are not authorized to view this form'
         });
