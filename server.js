@@ -68,7 +68,7 @@ app.post("/survey/:splitCodeResidential/:splitCodeCommercial", async (req, res) 
 
     const userInfo = {
         fullName: formData.full_name,
-        email: formData.email,
+        email: formData.email || formData.field_50,
         phone_number: formData.phone_number,
     };
 
