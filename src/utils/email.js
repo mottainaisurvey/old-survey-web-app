@@ -39,8 +39,13 @@ const sendInvoiceEmail = (formData, user, invoice) => {
     
     Best regards,\n
     MOTTAINAI RECYCLING`;
+    if (formData.email) {
+        sendEmail(formData.email, "Invoice", message);
+    }
+    if (formData.field_50) {
+        sendEmail(formData.field_50, "Invoice", message);
+    }
 
-    sendEmail(formData.email || formData.field_50, "Invoice", message);
 };
 
 export { sendInvoiceEmail };

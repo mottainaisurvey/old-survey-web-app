@@ -68,12 +68,13 @@ app.post("/survey/:splitCodeResidential/:splitCodeCommercial", async (req, res) 
 
     const userInfo = {
         fullName: formData.full_name,
-        email: formData.email || formData.field_50,
+        email: formData.field_50,
         phone_number: formData.phone_number,
     };
 
     const invoice = await createInvoice(userInfo, formData, splitCode);
     res.status(200).send("");
+    
     sendInvoiceEmail(formData, userInfo, invoice);
     sendInvoiceSMS(formData, userInfo, invoice);
 });
