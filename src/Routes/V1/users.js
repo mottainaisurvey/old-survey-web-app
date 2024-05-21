@@ -6,6 +6,7 @@ import catchAsync from '../../utils/cacheAsync.js';
 import bcrypt from 'bcrypt';
 import { createJwtToken, verifyToken } from '../../utils/jwtToken.js';
 import checkAuth from '../../Middlewares/AuthUser.js';
+import transfomUser from '../../Transformers/userTransformer.js';
 const userRouter = express.Router();
 
 userRouter.get('/', checkAuth("admin"), async (req, res) => {
@@ -83,6 +84,32 @@ userRouter.post('/login', validate(userLoginSchema), catchAsync(async (req, res)
             role: user.role
         }
     });
+}));
+
+userRouter.delete('/:id', checkAuth("admin"), catchAsync(async (req, res) => {
+    const id = req.params.id;
+    await User.findByIdAndDelete(id);
+    res.status(200).send({ message: 'User deleted successfully' });
+}));
+
+
+userRouter.put('/:id', checkAuth("admin"), catchAsync(async (req, res) => {
+    const id = req.params.id;
+    const user = await User.findById(id);
+    if (!user) {
+        return res.status(404).send({ error: 'User not found' });
+    }
+    const { email, password, fullName, phone, role } = req.body;
+
+    if(!email || !fullName || !phone || !role){
+        return res.status(400).send({error: 'All fields are required'});
+    }
+
+    await User.updateOne({ _id: id }, { email, password, fullName, phone, role });
+    const userUpdated = await User.findById(id);
+    userUpdated.id = userUpdated._id;
+
+    res.status(200).send({ message: 'User updated successfully', user: transfomUser(userUpdated)});
 }));
 
 

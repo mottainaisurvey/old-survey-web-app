@@ -107,6 +107,24 @@ formsRouter.post('/assign/:id', validate(formAssignUserSchema), checkAuth("admin
 
 }))
 
+formsRouter.put('/:id', checkAuth("admin"), catchAsync(async (req, res) => {
+    const id = req.params.id;
+    const form = await Form.findById(id);
+    if (!form) {
+        return res.status(404).send({ error: 'Form not found' });
+    }
+    const { Link, Name } = req.body;
+
+    if(!Link || !Name){
+        return res.status(400).send({error: 'All fields are required'});
+    }
+
+    await Form.updateOne({ _id: id }, { Link, Name });
+    const formUpdated = await Form.findById(id);
+
+    res.status(200).send({ message: 'Form updated successfully', form: formUpdated});
+}));
+
 
 
 export default formsRouter;
