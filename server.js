@@ -37,7 +37,7 @@ app.use('/', router);
  * cron jobs to send monthly bills
  */
 
-cron.schedule("0 0 0 L * ? *", async () => {
+cron.schedule("0 0 1 * *", async () => {
     createMonthlyBillCronJob()
 })
 

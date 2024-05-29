@@ -2,7 +2,7 @@ import axios from "axios";
 import moment from "moment";
 import numberToText from "number-to-text";
 import 'number-to-text/converters/en-us.js'
-import { getCurrentMonthString } from "./date";
+import { getCurrentMonthString } from "./date.js";
 
 const sendSmsToMobile = (mobile, message) => {
     const apiKey =
@@ -45,7 +45,7 @@ const sendSmsMonthly = (formData, user, invoice, items) => {
     const totalBins = items.reduce((acc, item) => acc + item.quantity, 0);
     const TypesOfBins = items.map(item => item.name).join(", ");
     const message = `Hello ${user.fullName}! Thanks for your commitment! Recent pickups of ${numberToText.convertToText(totalBins)} ${TypesOfBins} at building #${formData.buildingId} are commendable.
-    Total pickup: ${invoice.amount / 100} NGN. To be billed end of the ${getCurrentMonthString()}.
+    Total pickup: ${invoice.amount / 100} NGN. To be billed end of the ${moment().subtract(1, 'months').format("MMMM")}.
     Please pay up your outstanding: https://paystack.com/pay/${invoice.request_code} . To serve you better.`;
     sendSmsToMobile(user.phone, message);
 }

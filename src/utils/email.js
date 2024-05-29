@@ -58,7 +58,7 @@ const sendInvoiceEmailMonthly = (formData, user, invoice, items) => {
     const totalBins = items.reduce((acc, item) => acc + item.quantity, 0);
     const TypesOfBins = items.map(item => item.name).join(", ");
     const message = `🌟 Hello  ${user.fullName}! Thanks for your commitment! Recent pickups of ${numberToText.convertToText(totalBins)} ${TypesOfBins} at building #${formData.buildingId} are commendable.\n
-    Total pickup: ${invoice.amount / 100} NGN. To be billed end of the ${getCurrentMonthString()}.\n
+    Total pickup: ${invoice.amount / 100} NGN. To be billed end of the ${moment().subtract(1, 'months').format("MMMM")}.\n
     Please pay up your outstanding: https://paystack.com/pay/${invoice.request_code}. To serve you better.\n
     Best regards,\n
     MOTTAINAI RECYCLING`
