@@ -36,7 +36,7 @@ app.use('/', router);
 /**
  * cron jobs to send monthly bills
  */
-createMonthlyBillCronJob();
+// createMonthlyBillCronJob();
 
 cron.schedule("0 0 1 * *", async () => {
     createMonthlyBillCronJob();
@@ -92,7 +92,6 @@ app.post("/survey/:splitCodeResidential/:splitCodeCommercial", async (req, res) 
         })
     } else {
         const invoice = await createInvoice(userInfo, formData, splitCode);
-        console.log(invoice)
         sendInvoiceEmail(formData, userInfo, invoice);
         sendInvoiceSMS(formData, userInfo, invoice);
     }
