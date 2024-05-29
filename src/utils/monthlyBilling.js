@@ -23,15 +23,10 @@ export const createMonthlyBillCronJob = async () => {
                     return {
                         name: d.nameBin,
                         quantity: d.quantity,
-                        amount: d.amount
+                        amount: d.amount * 100
                     }
                 });
                 try {
-                    console.log(data)
-                    console.log(items)
-                    console.log(user)
-
-
                     const invoice = await createMonthlyInvoice({
                         ...user._doc,
                         phone_number: user._doc.phone

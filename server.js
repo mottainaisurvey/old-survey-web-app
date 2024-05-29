@@ -85,7 +85,7 @@ app.post("/survey/:splitCodeResidential/:splitCodeCommercial", async (req, res) 
         saveData({
             userId: userDb._id,
             splitCode: splitCode,
-            amount: getPrice(formData),
+            amount: getPrice(formData) ,
             quantity: formData.bin_qty_per_pickup * 1,
             nameBin: getBinType(formData),
             buildingId: formData.building_id
