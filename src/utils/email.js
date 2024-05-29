@@ -28,7 +28,7 @@ const sendEmail = async (email, subject, text) => {
     }
 };
 
-const sendInvoiceEmail = (formData, user, invoice, total,) => {
+const sendInvoiceEmail = (formData, user, invoice, total) => {
 
     const message = `🌟 Hello ${user.fullName}! 🌟\n
     Thank you for your commitment to a cleaner environment!\n

@@ -90,6 +90,7 @@ app.post("/survey/:splitCodeResidential/:splitCodeCommercial", async (req, res) 
         })
     } else {
         const invoice = await createInvoice(userInfo, formData, splitCode);
+        console.log(invoice)
         sendInvoiceEmail(formData, userInfo, invoice);
         sendInvoiceSMS(formData, userInfo, invoice);
     }
