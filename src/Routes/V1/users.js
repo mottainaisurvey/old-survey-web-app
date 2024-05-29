@@ -17,7 +17,8 @@ userRouter.get('/', checkAuth("admin"), async (req, res) => {
             email: user.email,
             fullName: user.fullName,
             phone: user.phone,
-            role: user.role
+            role: user.role,
+            monthlyBilling: user.monthlyBilling
         }
     })
     res.send({ users });
@@ -41,7 +42,8 @@ userRouter.post('/register', validate(userSchema), catchAsync(async (req, res) =
             email: user.email,
             fullName: user.fullName,
             phone: user.phone,
-            role: user.role
+            role: user.role,
+            monthlyBilling: user.monthlyBilling
         }
     });
 }));
@@ -58,7 +60,8 @@ userRouter.get('/me', catchAsync(async (req, res) => {
             email: user.email,
             fullName: user.fullName,
             phone: user.phone,
-            role: user.role
+            role: user.role,
+            monthlyBilling: user.monthlyBilling
         }
     });
 }));
@@ -99,13 +102,13 @@ userRouter.put('/:id', checkAuth("admin"), catchAsync(async (req, res) => {
     if (!user) {
         return res.status(404).send({ error: 'User not found' });
     }
-    const { email, password, fullName, phone, role } = req.body;
+    const { email, password, fullName, phone, role, monthlyBilling } = req.body;
 
-    if(!email || !fullName || !phone || !role){
+    if(!email || !fullName || !phone || !role || monthlyBilling == null || monthlyBilling == undefined){
         return res.status(400).send({error: 'All fields are required'});
     }
 
-    await User.updateOne({ _id: id }, { email, password, fullName, phone, role });
+    await User.updateOne({ _id: id }, { email, password, fullName, phone, role, monthlyBilling });
     const userUpdated = await User.findById(id);
     userUpdated.id = userUpdated._id;
 

@@ -2,6 +2,7 @@ import axios from "axios";
 import moment from "moment";
 import numberToText from "number-to-text";
 import 'number-to-text/converters/en-us.js'
+import { getCurrentMonthString } from "./date";
 
 const sendSmsToMobile = (mobile, message) => {
     const apiKey =
@@ -35,8 +36,18 @@ const sendInvoiceSMS = (formData, user, invoice) => {
         mobileNumber = `+234${mobileNumber.slice(1)}`
     }
 
-    const message = `Hello ${user.fullName}! Thanks for your commitment! Recent pickups of ${numberToText.convertToText(formData.bin_qty_per_pickup)} ${formData.bin_type} at building #${formData.building_id} are commendable. Total due: ${invoice.amount / 100}. Payment due by ${moment(invoice.due_date).format("YYYY-MM-DD")}. To pay: https://paystack.com/pay/${invoice.request_code} .Let's keep up the great work!`;
+    const message = `Hello ${user.fullName}! Thanks for your commitment! Recent pickups of ${numberToText.convertToText(formData.bin_qty_per_pickup)} ${getBinType(formData)} at building #${formData.building_id} are commendable. Total due: ${invoice.amount / 100}. Payment due by ${moment(invoice.due_date).format("YYYY-MM-DD")}. To pay: https://paystack.com/pay/${invoice.request_code} .Let's keep up the great work!`;
     sendSmsToMobile(mobileNumber, message);
 };
 
-export { sendInvoiceSMS, sendSmsToMobile };
+
+const sendSmsMonthly = (formData, user, invoice, items) => {
+    const totalBins = items.reduce((acc, item) => acc + item.quantity, 0);
+    const TypesOfBins = items.map(item => item.name).join(", ");
+    const message = `Hello ${user.fullName}! Thanks for your commitment! Recent pickups of ${numberToText.convertToText(totalBins)} ${TypesOfBins} at building #${formData.buildingId} are commendable.
+    Total pickup: ${invoice.amount / 100} NGN. To be billed end of the ${getCurrentMonthString()}.
+    Please pay up your outstanding: https://paystack.com/pay/${invoice.request_code} . To serve you better.`;
+    sendSmsToMobile(user.phone, message);
+}
+
+export { sendInvoiceSMS, sendSmsToMobile , sendSmsMonthly};

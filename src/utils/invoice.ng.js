@@ -62,7 +62,7 @@ const createInvoice = async (user, formData, splitCode) => {
         let data = {
             description: "Waste Disposal Service",
             line_items: [
-                { name: formData.bin_type, amount: perUnitPrice * 100, quantity: formData.bin_qty_per_pickup * 1 },
+                { name: getBinType(formData), amount: perUnitPrice * 100, quantity: formData.bin_qty_per_pickup * 1 },
             ],
             customer: client.customer_code,
             send_notification: false,
@@ -84,38 +84,84 @@ const createInvoice = async (user, formData, splitCode) => {
     }
 };
 
-const getPrice = (formData) => {
-    switch (formData.bin_type) {
-        case "240 LITRE WHEELIE BIN":
-            if (formData.if_wheelie_bin_is_it === "Residential") {
-                return 2500;
-            } else if (formData.if_wheelie_bin_is_it === "Commercial") {
-                return 7500;
-            } else if (formData.if_wheelie_bin_is_it === "Restaurant") {
-                return 4500;
-            } else if (formData.if_wheelie_bin_is_it === "Hotel") {
-                return 4500;
-            } else {
-                return 2500;
-            }
-        case "MAMMOTH (1100 LITRE)":
-            return 35000;
 
-        case "6CBM SKIP BIN":
-            return 10000;
-        case "10 CBM SKIP BIN":
-            return 150000;
-        case "10 CBM OPEN TRUCK_":
-            return 150000;
-        case "27 CBM HOOK LIFT BIN_":
-            return 200000;
-        case "DINO BIN":
-            return 270000;
-        case "27 CBM COMPACTOR_":
-            return 380000;
-        default:
-            return 2500;
+const createMonthlyInvoice = async (user, items, building_id, splitCode) => {
+    try {
+        const url = "https://api.paystack.co/paymentrequest";
+        const token = getInvoiceToken();
+        let client = await getClient(user);
+        if (!client) {
+            client = await createClient(user);
+        }
+        const headers = {
+            Authorization: `Bearer ${token}`,
+        };
+
+        let data = {
+            description: "Waste Disposal Service",
+            line_items: items,
+            customer: client.customer_code,
+            send_notification: false,
+            description: `Your Bulliding ID is #${building_id}`,
+            due_date: moment().add(2, "days").format("YYYY-MM-DD")
+        }
+        if (splitCode) {
+            data = {
+                ...data,
+                split_code: splitCode
+            }
+        }
+
+        const response = await axios.post(url, data, { headers });
+        return response.data.data;
+    } catch (error) {
+        console.log(error.response.data);
+        return null;
     }
+}
+
+const getPrice = (formData) => {
+    if(formData.low_residential_price){
+        return formData.low_residential_price;
+    }
+
+    if(formData.medium_residential_price){
+        return formData.medium_residential_price;
+    }
+
+    if(formData.high_residential_price){
+        return formData.high_residential_price;
+    }
+
+    if(formData.wheelie_bin_price){
+        return formData.wheelie_bin_price;
+    }
+
+    if(formData._1100_litre_mammoth_price){
+        return formData._1100_litre_mammoth_price;
+    }
+
+    if(formData._6cbm_skip_bin_price){
+        return formData._6cbm_skip_bin_price;
+    }
+
+    if(formData._10_cbm_skip_bin_price){
+        return formData._10_cbm_skip_bin_price;
+    }
+
+    if(formData._18_cbm_dino_bin_price){
+        return formData._18_cbm_dino_bin_price;
+    }
+
+    if(formData._27_cbm_compactor_price){
+        return formData._27_cbm_compactor_price;
+    }
+
+    return 2000;
 };
 
-export { createInvoice, getPrice };
+const getBinType = (FormData) =>{
+    return FormData.bin_type || FormData.class;
+}
+
+export { createInvoice, getPrice, getBinType, createMonthlyInvoice };

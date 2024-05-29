@@ -1,16 +1,16 @@
 import express from "express";
 import bodyParser from "body-parser";
 import cors from "cors";
-
-import fs from "fs";
-import https from "https";
-import { createInvoice } from "./src/utils/invoice.ng.js";
+import { createInvoice, getBinType, getPrice } from "./src/utils/invoice.ng.js";
 import { sendInvoiceSMS } from "./src/utils/sms.js";
 import { sendInvoiceEmail } from "./src/utils/email.js";
 import { exec } from "child_process";
 import router from "./src/Routes/V1/route.js";
 import mongoose from "mongoose";
 import path from "path";
+import User from "./src/Models/user.js";
+import { createMonthlyBillCronJob, saveData } from "./src/utils/monthlyBilling.js";
+import cron from "node-cron";
 
 const app = express();
 const __dirname = path.resolve();
@@ -32,6 +32,14 @@ app.use("*", cors());
 //static files
 
 app.use('/', router);
+
+/**
+ * cron jobs to send monthly bills
+ */
+
+cron.schedule("0 0 0 L * ? *", async () => {
+    createMonthlyBillCronJob()
+})
 
 
 /**
@@ -71,12 +79,23 @@ app.post("/survey/:splitCodeResidential/:splitCodeCommercial", async (req, res) 
         email: formData.field_50,
         phone_number: formData.phone_number,
     };
+    const userDb = await User.findOne({ email: userInfo.email });
+    if (userDb && userDb.monthlyBilling) {
+        saveData({
+            userId: userDb._id,
+            splitCode: splitCode,
+            amount: getPrice(formData),
+            quantity: formData.bin_qty_per_pickup * 1,
+            nameBin: getBinType(formData),
+        })
+    } else {
+        const invoice = await createInvoice(userInfo, formData, splitCode);
+        sendInvoiceEmail(formData, userInfo, invoice);
+        sendInvoiceSMS(formData, userInfo, invoice);
+    }
 
-    const invoice = await createInvoice(userInfo, formData, splitCode);
     res.status(200).send("");
-    
-    sendInvoiceEmail(formData, userInfo, invoice);
-    sendInvoiceSMS(formData, userInfo, invoice);
+
 });
 
 /**
@@ -99,31 +118,9 @@ app.post("/deploy", (req, res) => {
     res.status(200).send("Deploying");
 });
 
-/**
- * This route will kill the server
- *
- */
-// app.get("/kill", (req, res) => {
-//     if (req.query.password === "shams") {
-//         process.exit();
-//     }
-// });
+
 
 app.listen(3000, function () {
     console.log("server running on PORT 3000");
 });
 
-/**
- * the https server is created using the server.key and server.cert files
- */
-// https
-//     .createServer(
-//         {
-//             key: fs.readFileSync("server.key"),
-//             cert: fs.readFileSync("server.cert"),
-//         },
-//         app
-//     )
-//     .listen(3000, function () {
-//         console.log("server running on PORT 3000");
-//     });

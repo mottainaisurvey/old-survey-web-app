@@ -1,0 +1,202 @@
+{
+    "applyEdits": [
+        {
+            "id": 0,
+            "adds": [
+                {
+                    "attributes": {
+                        "supervisor_id": 1,
+                        "building_id": "64637 OYSISW12 220",
+                        "customer_type": "residential",
+                        "class": "High",
+                        "low_residential_price": null,
+                        "medium_residential_price": null,
+                        "high_residential_price": 3000,
+                        "bin_type": null,
+                        "wheelie_bin_price": null,
+                        "_1100_litre_mammoth_price": null,
+                        "_6cbm_skip_bin_price": null,
+                        "_10_cbm_skip_bin_price": null,
+                        "_18_cbm_dino_bin_price": null,
+                        "_27_cbm_compactor_price": null,
+                        "bin_qty_per_pickup": 12,
+                        "amount_r1": null,
+                        "amount_r2": null,
+                        "amount_r3": 36000,
+                        "amount_c1": null,
+                        "amount_c2": null,
+                        "amount_c3": null,
+                        "amount_c4": null,
+                        "amount_c5": null,
+                        "amount_c6": null,
+                        "full_name": "null",
+                        "phone_number": "08034554600",
+                        "field_50": null,
+                        "email": "billing@mottainai.africa",
+                        "email_operation": "operations@mottainai.africa",
+                        "address": "null",
+                        "pick_up_date": 1715861580000,
+                        "zone": "1",
+                        "incidence_report": "sad",
+                        "globalid": "{A435391C-B694-40FC-86C2-AAA8A56656AA}"
+                    },
+                    "geometry": {
+                        "geometryType": "esriGeometryPoint",
+                        "x": 3.8347473619389376,
+                        "y": 7.365910933579181,
+                        "spatialReference": {
+                            "wkid": 4326
+                        }
+                    }
+                }
+            ],
+            "attachments": {
+                "adds": [
+                    {
+                        "globalId": "{3A2B67B3-D28E-409B-8412-DC9944815464}",
+                        "parentGlobalId": "{A435391C-B694-40FC-86C2-AAA8A56656AA}",
+                        "keywords": "_1st_photo",
+                        "contentType": "image/jpeg",
+                        "name": "_1st_photo_20240526171341.jpg",
+                        "uploadId": "a1a1e45003e844e2a5af9582f7341b6c"
+                    },
+                    {
+                        "globalId": "{2E37479D-66B5-4818-8B8C-E826C2AC83FF}",
+                        "parentGlobalId": "{A435391C-B694-40FC-86C2-AAA8A56656AA}",
+                        "keywords": "_2nd_photo",
+                        "contentType": "image/jpeg",
+                        "name": "_2nd_photo_20240526171357.jpg",
+                        "uploadId": "8afbad1fe2ff4bff8404535f47229a4d"
+                    }
+                ]
+            }
+        }
+    ],
+    "response": [
+        {
+            "id": 0,
+            "addResults": [
+                {
+                    "objectId": 3,
+                    "uniqueId": 3,
+                    "globalId": "{A435391C-B694-40FC-86C2-AAA8A56656AA}",
+                    "success": true
+                }
+            ],
+            "attachments": {
+                "addResults": [
+                    {
+                        "objectId": 5,
+                        "globalId": "{3A2B67B3-D28E-409B-8412-DC9944815464}",
+                        "success": true
+                    },
+                    {
+                        "objectId": 6,
+                        "globalId": "{2E37479D-66B5-4818-8B8C-E826C2AC83FF}",
+                        "success": true
+                    }
+                ],
+                "updateResults": [],
+                "deleteResults": []
+            }
+        }
+    ],
+    "feature": {
+        "attributes": {
+            "supervisor_id": 1,
+            "building_id": "64637 OYSISW12 220",
+            "customer_type": "residential",
+            "class": "High",
+            "low_residential_price": null,
+            "medium_residential_price": null,
+            "high_residential_price": 3000,
+            "bin_type": null,
+            "wheelie_bin_price": null,
+            "_1100_litre_mammoth_price": null,
+            "_6cbm_skip_bin_price": null,
+            "_10_cbm_skip_bin_price": null,
+            "_18_cbm_dino_bin_price": null,
+            "_27_cbm_compactor_price": null,
+            "bin_qty_per_pickup": 12,
+            "amount_r1": null,
+            "amount_r2": null,
+            "amount_r3": 36000,
+            "amount_c1": null,
+            "amount_c2": null,
+            "amount_c3": null,
+            "amount_c4": null,
+            "amount_c5": null,
+            "amount_c6": null,
+            "full_name": "null",
+            "phone_number": "08034554600",
+            "field_50": null,
+            "email": "billing@mottainai.africa",
+            "email_operation": "operations@mottainai.africa",
+            "address": "null",
+            "pick_up_date": 1715861580000,
+            "zone": "1",
+            "incidence_report": "sad",
+            "globalid": "{A435391C-B694-40FC-86C2-AAA8A56656AA}",
+            "objectid": 3
+        },
+        "geometry": {
+            "geometryType": "esriGeometryPoint",
+            "x": 3.8347473619389376,
+            "y": 7.365910933579181,
+            "spatialReference": {
+                "wkid": 4326
+            }
+        },
+        "layerInfo": {
+            "id": 0,
+            "name": "survey",
+            "type": "Feature Layer",
+            "globalIdField": "globalid",
+            "objectIdField": "objectid",
+            "relationships": []
+        },
+        "result": {
+            "globalId": "{A435391C-B694-40FC-86C2-AAA8A56656AA}",
+            "objectId": 3,
+            "uniqueId": 3,
+            "success": true
+        },
+        "attachments": {
+            "_1st_photo": [
+                {
+                    "id": 5,
+                    "url": "https://services.arcgis.com/4SrAYCaubJDWUxZq/arcgis/rest/services/survey123_c934e5a60df54fb6bf6f25a8b2325525_form/FeatureServer/0/3/attachments/5",
+                    "name": "_1st_photo_20240526171341.jpg",
+                    "size": 112542,
+                    "contentType": "image/jpeg",
+                    "keywords": "_1st_photo",
+                    "globalId": "{3A2B67B3-D28E-409B-8412-DC9944815464}",
+                    "parentGlobalId": "{A435391C-B694-40FC-86C2-AAA8A56656AA}"
+                }
+            ],
+            "_2nd_photo": [
+                {
+                    "id": 6,
+                    "url": "https://services.arcgis.com/4SrAYCaubJDWUxZq/arcgis/rest/services/survey123_c934e5a60df54fb6bf6f25a8b2325525_form/FeatureServer/0/3/attachments/6",
+                    "name": "_2nd_photo_20240526171357.jpg",
+                    "size": 149998,
+                    "contentType": "image/jpeg",
+                    "keywords": "_2nd_photo",
+                    "globalId": "{2E37479D-66B5-4818-8B8C-E826C2AC83FF}",
+                    "parentGlobalId": "{A435391C-B694-40FC-86C2-AAA8A56656AA}"
+                }
+            ]
+        }
+    },
+    "eventType": "addData",
+    "portalInfo": {
+        "url": "https://www.arcgis.com",
+        "token": ""
+    },
+    "surveyInfo": {
+        "formItemId": "c934e5a60df54fb6bf6f25a8b2325525",
+        "formTitle": "Mottainai e-Docket",
+        "serviceItemId": "19761aa4eb4e4bf1a13687837cbbfc38",
+        "serviceUrl": "https://services.arcgis.com/4SrAYCaubJDWUxZq/arcgis/rest/services/survey123_c934e5a60df54fb6bf6f25a8b2325525_form/FeatureServer"
+    }
+}

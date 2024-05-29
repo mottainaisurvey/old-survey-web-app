@@ -24,7 +24,12 @@ const userSchema = new mongoose.Schema({
         type: String,
         required: true,
         default: "user"
-    }
+    },
+    monthlyBilling: {
+        type: Boolean,
+        required: true,
+        default: false
+    },
 },
     {
         timestamps: true

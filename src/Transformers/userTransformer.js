@@ -5,7 +5,8 @@ const transfomUser = (user) => {
         email: user.email,
         fullName: user.fullName,
         phone: user.phone,
-        role: user.role
+        role: user.role,
+        monthlyBilling: user.monthlyBilling
     }
 }
 
