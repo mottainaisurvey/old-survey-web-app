@@ -1,5 +1,5 @@
 import nodemailer from "nodemailer";
-import { getPrice } from "./invoice.ng.js";
+import { getBinType, getPrice } from "./invoice.ng.js";
 import numberToText from "number-to-text";
 import 'number-to-text/converters/en-us.js'
 import moment from "moment";

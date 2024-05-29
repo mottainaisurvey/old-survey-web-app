@@ -3,6 +3,7 @@ import moment from "moment";
 import numberToText from "number-to-text";
 import 'number-to-text/converters/en-us.js'
 import { getCurrentMonthString } from "./date.js";
+import { getBinType } from "./invoice.ng.js";
 
 const sendSmsToMobile = (mobile, message) => {
     const apiKey =
