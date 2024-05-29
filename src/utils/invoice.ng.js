@@ -112,6 +112,7 @@ const createMonthlyInvoice = async (user, items, building_id, splitCode) => {
         }
 
         const response = await axios.post(url, data, { headers });
+        console.log(response.data.data)
         return response.data.data;
     } catch (error) {
         console.log(error.response.data);
@@ -160,7 +161,7 @@ const getPrice = (formData) => {
 };
 
 const getBinType = (FormData) =>{
-    return FormData.bin_type || FormData.class;
+    return FormData.bin_type || FormData.socio_class;
 }
 
 export { createInvoice, getPrice, getBinType, createMonthlyInvoice };
