@@ -51,9 +51,13 @@ const createInvoice = async (user, formData, splitCode) => {
         const token = getInvoiceToken();
         let client = await getClient(user);
         const perUnitPrice = getPrice(formData);
+        
         if (!client) {
             client = await createClient(user);
         }
+        console.log(user)
+        console.log(formData)
+        console.log(client)
         const headers = {
             Authorization: `Bearer ${token}`,
         };
