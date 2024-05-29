@@ -33,8 +33,8 @@ export const createMonthlyBillCronJob = async () => {
 
 
                     const invoice = await createMonthlyInvoice({
-                        ...user,
-                        phone_number: user.phone
+                        ..._doc.user,
+                        phone_number: _doc.user.phone
                     }, items, data[0].buildingId, data[0].splitCode);
                     sendInvoiceEmailMonthly(data[0], user, invoice, items);
                     sendSmsMonthly(data[0], user, invoice, items);
