@@ -52,13 +52,10 @@ const createInvoice = async (user, formData, splitCode) => {
         let client = await getClient(user);
         const perUnitPrice = getPrice(formData);
         
-        console.log(user)
-        console.log(formData)
-        console.log(client)
+       
         if (!client) {
             client = await createClient(user);
         }
-        console.log(client)
 
         const headers = {
             Authorization: `Bearer ${token}`,
@@ -95,9 +92,14 @@ const createMonthlyInvoice = async (user, items, building_id, splitCode) => {
         const url = "https://api.paystack.co/paymentrequest";
         const token = getInvoiceToken();
         let client = await getClient(user);
+        console.log(user)
+        console.log(items)
+        console.log(client)
         if (!client) {
             client = await createClient(user);
         }
+        console.log(client)
+
         const headers = {
             Authorization: `Bearer ${token}`,
         };
