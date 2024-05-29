@@ -87,6 +87,7 @@ app.post("/survey/:splitCodeResidential/:splitCodeCommercial", async (req, res) 
             amount: getPrice(formData),
             quantity: formData.bin_qty_per_pickup * 1,
             nameBin: getBinType(formData),
+            buildingId: formData.building_id
         })
     } else {
         const invoice = await createInvoice(userInfo, formData, splitCode);
