@@ -10,7 +10,13 @@ import FormSubmission from '../../Models/formSubmission.js';
 const formsRouter = express.Router();
 
 formsRouter.get('/', checkAuth("admin"), catchAsync(async (req, res) => {
-    const forms = await Form.find({});
+    let forms = await Form.find({});
+    forms = forms.map(form => {
+        return {
+            ...form._doc,
+            AssignedUsers: User.find({ _id: { $in: form.AssignedUsers } })
+        }
+    })
     res.send({
         forms,
         message: 'Forms fetched successfully'
