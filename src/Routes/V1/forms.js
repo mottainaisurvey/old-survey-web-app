@@ -11,10 +11,10 @@ const formsRouter = express.Router();
 
 formsRouter.get('/', checkAuth("admin"), catchAsync(async (req, res) => {
     let forms = await Form.find({});
-    forms = forms.map(form => {
+    forms = forms.map(async (form) => {
         return {
             ...form._doc,
-            AssignedUsers: User.find({ _id: { $in: form.AssignedUsers } })
+            AssignedUsers: await User.find({ _id: { $in: form.AssignedUsers } })
         }
     })
     res.send({
@@ -121,14 +121,14 @@ formsRouter.put('/:id', checkAuth("admin"), catchAsync(async (req, res) => {
     }
     const { Link, Name } = req.body;
 
-    if(!Link || !Name){
-        return res.status(400).send({error: 'All fields are required'});
+    if (!Link || !Name) {
+        return res.status(400).send({ error: 'All fields are required' });
     }
 
     await Form.updateOne({ _id: id }, { Link, Name });
     const formUpdated = await Form.findById(id);
 
-    res.status(200).send({ message: 'Form updated successfully', form: formUpdated});
+    res.status(200).send({ message: 'Form updated successfully', form: formUpdated });
 }));
 
 
