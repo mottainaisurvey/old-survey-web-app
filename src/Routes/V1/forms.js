@@ -11,12 +11,12 @@ const formsRouter = express.Router();
 
 formsRouter.get('/', checkAuth("admin"), catchAsync(async (req, res) => {
     let forms = await Form.find({});
-    forms = forms.map(async (form) => {
+    forms = await Promise.all(forms.map(async (form) => {
         return {
             ...form._doc,
             AssignedUsers: await User.find({ _id: { $in: form.AssignedUsers } })
         }
-    })
+    }));
     res.send({
         forms,
         message: 'Forms fetched successfully'
