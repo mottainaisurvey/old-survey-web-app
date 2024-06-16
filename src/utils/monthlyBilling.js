@@ -17,7 +17,7 @@ export const createMonthlyBillCronJob = async () => {
     try {
         const users = await User.find({ monthlyBilling: true });
         await Promise.all(users.map(async user => {
-            const data = await MonthlyBillData.find({ status: false, userId: user._id });
+            const data = await MonthlyBillData.find({ status: false, userId: user._id, isMonthly: true });
             if (data.length > 0) {
                 const items = data.map(d => {
                     return {
@@ -33,7 +33,7 @@ export const createMonthlyBillCronJob = async () => {
                     }, items, data[0].buildingId, data[0].splitCode);
                     sendInvoiceEmailMonthly(data[0], user, invoice, items);
                     sendSmsMonthly(data[0], user, invoice, items);
-                    await MonthlyBillData.updateMany({ status: false, userId: user._id }, { status: true });
+                    await MonthlyBillData.updateMany({ status: false, userId: user._id, isMonthly: true }, { status: true, transcationId: invoice.id });
                 } catch (err) {
                     console.error(err);
                 }

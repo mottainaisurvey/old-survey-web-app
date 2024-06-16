@@ -51,8 +51,8 @@ const createInvoice = async (user, formData, splitCode) => {
         const token = getInvoiceToken();
         let client = await getClient(user);
         const perUnitPrice = getPrice(formData);
-        
-       
+
+
         if (!client) {
             client = await createClient(user);
         }
@@ -65,6 +65,12 @@ const createInvoice = async (user, formData, splitCode) => {
             description: "Waste Disposal Service",
             line_items: [
                 { name: getBinType(formData), amount: perUnitPrice * 100, quantity: formData.bin_qty_per_pickup * 1 },
+            ],
+            tax: [
+                {
+                    name: "VAT",
+                    amount: ((perUnitPrice * formData.bin_qty_per_pickup) * 0.075) * 100
+                }
             ],
             customer: client.customer_code,
             send_notification: false,
@@ -99,9 +105,19 @@ const createMonthlyInvoice = async (user, items, building_id, splitCode) => {
             Authorization: `Bearer ${token}`,
         };
 
+        const totalAmount = items.reduce((acc, item) => {
+            return acc + item.amount;
+        })
+
         let data = {
             description: "Waste Disposal Service",
             line_items: items,
+            tax: [
+                {
+                    name: "VAT",
+                    amount: (totalAmount * 0.075)
+                }
+            ],
             customer: client.customer_code,
             send_notification: false,
             description: `Your Bulliding ID is #${building_id}`,
@@ -124,46 +140,47 @@ const createMonthlyInvoice = async (user, items, building_id, splitCode) => {
 }
 
 const getPrice = (formData) => {
-    if(formData.low_residential_price){
+    if (formData.low_residential_price) {
         return formData.low_residential_price;
     }
 
-    if(formData.medium_residential_price){
+    if (formData.medium_residential_price) {
         return formData.medium_residential_price;
     }
 
-    if(formData.high_residential_price){
+    if (formData.high_residential_price) {
         return formData.high_residential_price;
     }
 
-    if(formData.wheelie_bin_price){
+    if (formData.wheelie_bin_price) {
         return formData.wheelie_bin_price;
     }
 
-    if(formData._1100_litre_mammoth_price){
+    if (formData._1100_litre_mammoth_price) {
         return formData._1100_litre_mammoth_price;
     }
 
-    if(formData._6cbm_skip_bin_price){
+    if (formData._6cbm_skip_bin_price) {
         return formData._6cbm_skip_bin_price;
     }
 
-    if(formData._10_cbm_skip_bin_price){
+    if (formData._10_cbm_skip_bin_price) {
         return formData._10_cbm_skip_bin_price;
     }
 
-    if(formData._18_cbm_dino_bin_price){
+    if (formData._18_cbm_dino_bin_price) {
         return formData._18_cbm_dino_bin_price;
     }
 
-    if(formData._27_cbm_compactor_price){
+    if (formData._27_cbm_compactor_price) {
         return formData._27_cbm_compactor_price;
     }
 
     return 2000;
 };
 
-const getBinType = (FormData) =>{
+
+const getBinType = (FormData) => {
     return FormData.bin_type || FormData.socio_class;
 }
 

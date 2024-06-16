@@ -34,6 +34,18 @@ const MonthlyBillDataSchema = new mongoose.Schema({
     buildingId: {
         type: String,
         required: true
+    },
+    quickbookInvoices: {
+        type: String,
+        required: true
+    },
+    transcationId: {
+        type: String,
+        required: true
+    },
+    isMonthly: {
+        type: Boolean,
+        required: true
     }
 
 });

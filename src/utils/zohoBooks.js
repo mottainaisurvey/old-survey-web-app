@@ -1,0 +1,167 @@
+import axios from "axios";
+import { getPrice } from "./invoice.ng";
+import moment from "moment";
+
+const baseUrl = "https://www.zohoapis.com/books/v3";
+
+const getAccessToken = async () => {
+    const url = `${baseUrl}/oauth/v2/token`;
+    const headers = {
+        "Content-Type": "application/x-www-form-urlencoded",
+        "Accept": "application/json",
+    }
+
+    const data = {
+        "grant_type": "client_credentials",
+        "client_id": '1000.5ID88NTRSOGZNY5UD9EVARPHMJYSXI',
+        "client_secret": '1525e4e864c1cae58635a7e6213bd528dcfe88fd74',
+        "scope": "ZohoBooks.fullaccess.all",
+        'soid': 'ZohoBooks.854644244'
+    }
+
+    try {
+        const response = await axios.post(url, data, { headers });
+        return response.data;
+    } catch (error) {
+        console.log(error.response.data);
+        return error.response.data;
+    }
+
+}
+
+const getHeaders = async () => {
+    const accessToken = await getAccessToken();
+    const headers = {
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+        "Authorization": `Bearer ${accessToken.access_token}`
+    }
+
+    return headers;
+
+}
+
+
+const findOrCreateCustomer = async (userInfo, formData) => {
+    //find customer
+    const url = `${baseUrl}/contacts`;
+    const headers = await getHeaders();
+
+    const data = {
+        "email": userInfo.email
+    }
+
+    try {
+        const response = await axios.get(url, { headers, params: data });
+        if (response.data.contacts.length > 0) {
+            return response.data.contacts[0];
+        } else {
+            return await createCustomer(userInfo, formData);
+        }
+    } catch (error) {
+        console.log(error.response.data);
+        return error.response.data;
+    }
+}
+
+
+const createCustomer = async (userInfo, formData) => {
+    const url = `${baseUrl}/contacts`;
+    const headers = await getHeaders();
+
+    const data = {
+        "contact_name": formData.bulding_id,
+        "email": userInfo.email,
+        "mobile": userInfo.phone_number,
+        "billing_address": {
+            "city": "",
+            "country": "Nigeria",
+            "zip": ""
+        }
+    }
+
+    try {
+        const response = await axios.post(url, data, { headers });
+        return response.data.contact;
+    } catch (error) {
+        console.log(error.response.data);
+        return error.response.data;
+    }
+}
+
+const createInvoiceZohoBooks = async (userInfo, formData) => {
+    const url = `${baseUrl}/invoices`;
+    const headers = await getHeaders();
+
+    const customer = await findOrCreateCustomer(userInfo, formData);
+
+    const data = {
+        "customer_id": customer.contact_id,
+        "line_items": [
+            {
+                "item_id": "5300119000000095001",
+                "rate": getPrice(formData),
+                "quantity": formData.quantity,
+                "tax_id":"5300119000000086190"
+            }
+        ],
+
+
+    }
+
+    try {
+        const response = await axios.post(url, data, { headers });
+        return response.data;
+    } catch (error) {
+        console.log(error.response.data);
+        return error.response.data;
+    }
+}
+
+const getInvoiceById = async (invoiceId) => {
+    const url = `${baseUrl}/invoices/${invoiceId}`;
+    const headers = await getHeaders();
+
+    try {
+        const response = await axios.get(url, { headers });
+        return response.data.invoice;
+    } catch (error) {
+        console.log(error.response.data);
+        return error.response.data;
+    }
+}
+
+const payInvoiceAmount = async (invoiceId) => {
+
+    const invoice = await getInvoiceById(invoiceId);
+
+    const url = `${baseUrl}/customerpayments`;
+
+    const headers = await getHeaders();
+
+    const data = {
+        "customer_id": invoice.customer_id,
+        "date": moment().format("YYYY-MM-DD"),
+        "amount": invoice.total,
+        "invoices": [
+          {
+            "invoice_id": invoiceId,
+            "amount_applied": invoice.total
+          }
+        ],
+        "payment_mode": "Credit Card"
+      }
+    try {
+        const response = await axios.post(url, data, { headers });
+        return response.data;
+    } catch (error) {
+        console.log(error.response.data);
+        return error.response.data;
+    }
+
+}
+
+export {
+    createCustomer,
+    createInvoiceZohoBooks
+}

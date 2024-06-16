@@ -4,6 +4,7 @@ import cors from "cors";
 import { createInvoice, getBinType, getPrice } from "./src/utils/invoice.ng.js";
 import { sendInvoiceSMS } from "./src/utils/sms.js";
 import { sendInvoiceEmail } from "./src/utils/email.js";
+import { createInvoiceZohoBooks } from "./src/utils/zohoBooks.js";
 import { exec } from "child_process";
 import router from "./src/Routes/V1/route.js";
 import mongoose from "mongoose";
@@ -81,21 +82,62 @@ app.post("/survey/:splitCodeResidential/:splitCodeCommercial", async (req, res) 
         phone_number: formData.phone_number,
     };
     const userDb = await User.findOne({ email: userInfo.email });
-    if (userDb && userDb.monthlyBilling) {
-        saveData({
-            userId: userDb._id,
-            splitCode: splitCode,
-            amount: getPrice(formData) ,
-            quantity: formData.bin_qty_per_pickup * 1,
-            nameBin: getBinType(formData),
-            buildingId: formData.building_id
-        })
+    const quickbookInvoice = await createInvoiceZohoBooks(userInfo, formData);
+
+    const invoice = await createInvoice(userInfo, formData, splitCode);
+    saveData({
+        userId: userDb._id,
+        splitCode: splitCode,
+        amount: getPrice(formData),
+        quantity: formData.bin_qty_per_pickup * 1,
+        nameBin: getBinType(formData),
+        buildingId: formData.building_id,
+        quickbookInvoices: quickbookInvoice.invoice.invoice_id,
+        transcationId: invoice.id,
+        isMonthly: false,
+    })
+    sendInvoiceEmail(formData, userInfo, invoice);
+    sendInvoiceSMS(formData, userInfo, invoice);
+
+    res.status(200).send("");
+
+});
+
+/**
+ * This is the main route for the survey
+ * It receives the survey data and creates an invoice
+ */
+
+app.post("/survey/monthly/:splitCodeResidential/:splitCodeCommercial", async (req, res) => {
+    const data = req.body;
+    const formData = data.feature.attributes;
+    const splitCodeResidential = req.params.splitCodeResidential;
+    const splitCodeCommercial = req.params.splitCodeCommercial;
+    let splitCode = '';
+    if (formData.customer_type === "residential") {
+        splitCode = splitCodeResidential
     } else {
-        const invoice = await createInvoice(userInfo, formData, splitCode);
-        sendInvoiceEmail(formData, userInfo, invoice);
-        sendInvoiceSMS(formData, userInfo, invoice);
+        splitCode = splitCodeCommercial;
     }
 
+    const userInfo = {
+        fullName: formData.full_name,
+        email: formData.field_50,
+        phone_number: formData.phone_number,
+    };
+    const userDb = await User.findOne({ email: userInfo.email });
+    const invoice = await createInvoiceZohoBooks(userInfo, formData);
+    saveData({
+        userId: userDb._id,
+        splitCode: splitCode,
+        amount: getPrice(formData),
+        quantity: formData.bin_qty_per_pickup * 1,
+        nameBin: getBinType(formData),
+        buildingId: formData.building_id,
+        quickbookInvoices: invoice.invoice.invoice_id,
+        transcationId: "",
+        isMonthly: true,
+    })
     res.status(200).send("");
 
 });
