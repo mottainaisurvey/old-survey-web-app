@@ -80,11 +80,15 @@ const createCustomer = async (userInfo, formData) => {
         }
     }
 
+    console.log(data)
+
     try {
         const response = await axios.post(url, data, { headers });
         return response.data.contact;
     } catch (error) {
         console.log(error.response.data);
+        console.log("customer creating error");
+
         return error.response.data;
     }
 }
