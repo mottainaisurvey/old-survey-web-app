@@ -70,7 +70,7 @@ const createCustomer = async (userInfo, formData) => {
     const headers = await getHeaders();
 
     const data = {
-        "contact_name": formData.bulding_id,
+        "contact_name": formData.building_id,
         "email": userInfo.email,
         "mobile": userInfo.phone_number,
         "billing_address": {
