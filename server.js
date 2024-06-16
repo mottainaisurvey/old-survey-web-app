@@ -78,7 +78,7 @@ app.post("/survey/:splitCodeResidential/:splitCodeCommercial", async (req, res) 
 
     const userInfo = {
         fullName: formData.full_name,
-        email: formData.field_50,
+        email: formData.field_50.toLowerCase(),
         phone_number: formData.phone_number,
     };
     const userDb = await User.findOne({ email: userInfo.email });
