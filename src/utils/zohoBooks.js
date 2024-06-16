@@ -1,5 +1,5 @@
 import axios from "axios";
-import { getPrice } from "./invoice.ng";
+import { getPrice } from "./invoice.ng.js";
 import moment from "moment";
 
 const baseUrl = "https://www.zohoapis.com/books/v3";
