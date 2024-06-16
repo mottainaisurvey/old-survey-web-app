@@ -94,7 +94,7 @@ const createInvoiceZohoBooks = async (userInfo, formData) => {
     const headers = await getHeaders();
 
     const customer = await findOrCreateCustomer(userInfo, formData);
-
+    console.log(customer)
     const data = {
         "customer_id": customer.contact_id,
         "line_items": [
