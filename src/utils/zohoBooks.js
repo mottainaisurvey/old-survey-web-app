@@ -5,7 +5,7 @@ import moment from "moment";
 const baseUrl = "https://www.zohoapis.com/books/v3";
 
 const getAccessToken = async () => {
-    const url = `${baseUrl}/oauth/v2/token`;
+    const url = `https://accounts.zoho.com/oauth/v2/token`;
     const headers = {
         "Content-Type": "application/x-www-form-urlencoded",
         "Accept": "application/json",
