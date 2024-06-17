@@ -21,7 +21,7 @@ const getClient = async (userInfo) => {
 };
 
 const getInvoiceToken = () => {
-    return "pk_live_793a16e1686fc6ad34dbf98f689d25c46ddf021e"
+    return "PAYSTACK_KEY2_REDACTED"
 };
 
 const createClient = async (userInfo) => {
