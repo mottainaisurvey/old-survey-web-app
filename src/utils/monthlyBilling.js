@@ -3,6 +3,7 @@ import MonthlyBillData from "../Models/monthlyBillData.js";
 import { createMonthlyInvoice } from "./invoice.ng.js";
 import { sendInvoiceEmailMonthly } from './email.js';
 import { sendSmsMonthly } from './sms.js';
+import { createMonthlyInvoiceZoho } from './zohoBooks.js';
 
 export async function saveData(formData) {
     try {
@@ -31,6 +32,12 @@ export const createMonthlyBillCronJob = async () => {
                         ...user._doc,
                         phone_number: user._doc.phone
                     }, items, data[0].buildingId, data[0].splitCode);
+                    const zohoInvoice = await createMonthlyInvoiceZoho(
+                        ...user._doc,
+                        items,
+                        data[0]
+                    )
+                    console.log(zohoInvoice)
                     sendInvoiceEmailMonthly(data[0], user, invoice, items);
                     sendSmsMonthly(data[0], user, invoice, items);
                     await MonthlyBillData.updateMany({ status: false, userId: user._id, isMonthly: true }, { status: true, transcationId: invoice.id });

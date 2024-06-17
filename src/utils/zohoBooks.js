@@ -48,7 +48,7 @@ const findOrCreateCustomer = async (userInfo, formData) => {
     const headers = await getHeaders();
 
     const data = {
-        "email": userInfo.email
+        "contact_name": formData.building_id
     }
 
     try {
@@ -106,11 +106,10 @@ const createInvoiceZohoBooks = async (userInfo, formData) => {
                 "item_id": "5300119000000095001",
                 "rate": getPrice(formData),
                 "quantity": formData.quantity,
-                "tax_id":"5300119000000086190"
+                "tax_id": "5300119000000086190"
             }
         ],
-
-
+        "due_date": moment().add("days", 2).format("YYYY-MM-DD"),
     }
 
     try {
@@ -122,6 +121,38 @@ const createInvoiceZohoBooks = async (userInfo, formData) => {
     }
 }
 
+
+
+const createMonthlyInvoiceZoho = async (userInfo, items, formData) => {
+    try {
+        const url = `${baseUrl}/invoices`;
+        const headers = await getHeaders();
+
+        const customer = await findOrCreateCustomer(userInfo, formData);
+        console.log(customer)
+        const formatedItems = items.map((item) => {
+            return {
+                "item_id": getItemId(item.name),
+                "rate": item.amount / 100,
+                "quantity": item.quantity,
+                "tax_id": "5300119000000086190"
+            }
+        })
+
+        const data = {
+            "customer_id": customer.contact_id,
+            "line_items": formatedItems,
+            "due_date": moment().add("days", 2).format("YYYY-MM-DD"),
+        }
+
+        const response = await axios.post(url, data, { headers });
+        console.log(response.data.data)
+        return response.data.data;
+    } catch (error) {
+        console.log(error.response.data);
+        return null;
+    }
+}
 const getInvoiceById = async (invoiceId) => {
     const url = `${baseUrl}/invoices/${invoiceId}`;
     const headers = await getHeaders();
@@ -148,13 +179,13 @@ const payInvoiceAmount = async (invoiceId) => {
         "date": moment().format("YYYY-MM-DD"),
         "amount": invoice.total,
         "invoices": [
-          {
-            "invoice_id": invoiceId,
-            "amount_applied": invoice.total
-          }
+            {
+                "invoice_id": invoiceId,
+                "amount_applied": invoice.total
+            }
         ],
         "payment_mode": "Credit Card"
-      }
+    }
     try {
         const response = await axios.post(url, data, { headers });
         return response.data;
@@ -165,7 +196,13 @@ const payInvoiceAmount = async (invoiceId) => {
 
 }
 
+const getItemId = (name) => {
+    return '5300119000000095001'
+}
+
 export {
     createCustomer,
-    createInvoiceZohoBooks
+    createInvoiceZohoBooks,
+    createMonthlyInvoiceZoho,
+    payInvoiceAmount
 }

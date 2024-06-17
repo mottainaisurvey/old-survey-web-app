@@ -21,7 +21,7 @@ const getClient = async (userInfo) => {
 };
 
 const getInvoiceToken = () => {
-    return "PAYSTACK_KEY2_REDACTED"
+    return "PAYSTACK_TEST_KEY2_REDACTED"
 };
 
 const createClient = async (userInfo) => {
@@ -108,7 +108,7 @@ const createMonthlyInvoice = async (user, items, building_id, splitCode) => {
         const totalAmount = items.reduce((acc, item) => {
             return acc + item.amount;
         })
-
+       
         let data = {
             description: "Waste Disposal Service",
             line_items: items,
@@ -176,7 +176,7 @@ const getPrice = (formData) => {
         return formData._27_cbm_compactor_price;
     }
 
-    return 2000;
+    return 0;
 };
 
 

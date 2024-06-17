@@ -4,7 +4,7 @@ import cors from "cors";
 import { createInvoice, getBinType, getPrice } from "./src/utils/invoice.ng.js";
 import { sendInvoiceSMS } from "./src/utils/sms.js";
 import { sendInvoiceEmail } from "./src/utils/email.js";
-import { createInvoiceZohoBooks } from "./src/utils/zohoBooks.js";
+import { createInvoiceZohoBooks, payInvoiceAmount } from "./src/utils/zohoBooks.js";
 import { exec } from "child_process";
 import router from "./src/Routes/V1/route.js";
 import mongoose from "mongoose";
@@ -12,6 +12,7 @@ import path from "path";
 import User from "./src/Models/user.js";
 import { createMonthlyBillCronJob, saveData } from "./src/utils/monthlyBilling.js";
 import cron from "node-cron";
+import MonthlyBillData from "./src/Models/monthlyBillData.js";
 
 const app = express();
 const __dirname = path.resolve();
@@ -141,6 +142,23 @@ app.post("/survey/monthly/:splitCodeResidential/:splitCodeCommercial", async (re
     res.status(200).send("");
 
 });
+
+
+/**
+ * This route is used to receive payment from paystack
+ * It is called when a payment is successful
+ */
+
+app.post("/paystack", async(req, res) => {
+    const data = req.body;
+    if(data.event ==="paymentrequest.success"){
+        const transcations = await MonthlyBillData.find({transcationId:data.data.id});
+        transcations.forEach(t => {
+            payInvoiceAmount(t.quickbookInvoices)
+        });
+    }
+    res.status(200).send("");
+})
 
 /**
  * This route is used to check the health of the server
