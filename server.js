@@ -80,7 +80,7 @@ app.post("/survey/:splitCodeResidential/:splitCodeCommercial", async (req, res) 
     res.status(200).send("");
     const userInfo = {
         fullName: formData.full_name,
-        email: formData.field_50.toLowerCase(),
+        email: formData.field_50.toLowerCase().trim(),
         phone_number: formData.phone_number,
     };
     console.log(userInfo)
