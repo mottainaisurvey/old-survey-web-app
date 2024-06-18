@@ -32,7 +32,7 @@ userRouter.post('/register', validate(userSchema), catchAsync(async (req, res) =
     if (userExists) {
         return res.status(400).send({ error: 'User already exists' });
     }
-    const user = new User({ ...req.body, password });
+    const user = new User({ ...req.body, email: email.toLowerCase(), password });
     await user.save();
     const token = createJwtToken(user);
     res.send({
@@ -104,15 +104,15 @@ userRouter.put('/:id', checkAuth("admin"), catchAsync(async (req, res) => {
     }
     const { email, password, fullName, phone, role, monthlyBilling } = req.body;
 
-    if(!email || !fullName || !phone || !role || monthlyBilling == null || monthlyBilling == undefined){
-        return res.status(400).send({error: 'All fields are required'});
+    if (!email || !fullName || !phone || !role || monthlyBilling == null || monthlyBilling == undefined) {
+        return res.status(400).send({ error: 'All fields are required' });
     }
 
     await User.updateOne({ _id: id }, { email, password, fullName, phone, role, monthlyBilling });
     const userUpdated = await User.findById(id);
     userUpdated.id = userUpdated._id;
 
-    res.status(200).send({ message: 'User updated successfully', user: transfomUser(userUpdated)});
+    res.status(200).send({ message: 'User updated successfully', user: transfomUser(userUpdated) });
 }));
 
 
