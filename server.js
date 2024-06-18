@@ -77,6 +77,7 @@ app.post("/survey/:splitCodeResidential/:splitCodeCommercial", async (req, res) 
         splitCode = splitCodeCommercial;
     }
 
+    res.status(200).send("");
     const userInfo = {
         fullName: formData.full_name,
         email: formData.field_50.toLowerCase(),
@@ -84,12 +85,13 @@ app.post("/survey/:splitCodeResidential/:splitCodeCommercial", async (req, res) 
     };
     console.log(userInfo)
     const userDb = await User.findOne({ email: userInfo.email });
+    console.log(userDb)
     const quickbookInvoice = await createInvoiceZohoBooks(userInfo, formData);
 
     const invoice = await createInvoice(userInfo, formData, splitCode);
-    
+
     saveData({
-        userId: userDb._id,
+        userId: userDb._id || "66212f85df2188147c7a81d7",//admin id
         splitCode: splitCode,
         amount: getPrice(formData),
         quantity: formData.bin_qty_per_pickup * 1,
@@ -102,7 +104,6 @@ app.post("/survey/:splitCodeResidential/:splitCodeCommercial", async (req, res) 
     sendInvoiceEmail(formData, userInfo, invoice);
     sendInvoiceSMS(formData, userInfo, invoice);
 
-    res.status(200).send("");
 
 });
 
@@ -151,10 +152,10 @@ app.post("/survey/monthly/:splitCodeResidential/:splitCodeCommercial", async (re
  * It is called when a payment is successful
  */
 
-app.post("/paystack", async(req, res) => {
+app.post("/paystack", async (req, res) => {
     const data = req.body;
-    if(data.event ==="paymentrequest.success"){
-        const transcations = await MonthlyBillData.find({transcationId:data.data.id});
+    if (data.event === "paymentrequest.success") {
+        const transcations = await MonthlyBillData.find({ transcationId: data.data.id });
         transcations.forEach(t => {
             payInvoiceAmount(t.quickbookInvoices)
         });
