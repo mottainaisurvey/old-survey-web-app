@@ -82,10 +82,12 @@ app.post("/survey/:splitCodeResidential/:splitCodeCommercial", async (req, res) 
         email: formData.field_50.toLowerCase(),
         phone_number: formData.phone_number,
     };
+    console.log(userInfo)
     const userDb = await User.findOne({ email: userInfo.email });
     const quickbookInvoice = await createInvoiceZohoBooks(userInfo, formData);
 
     const invoice = await createInvoice(userInfo, formData, splitCode);
+    
     saveData({
         userId: userDb._id,
         splitCode: splitCode,
