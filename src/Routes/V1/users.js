@@ -72,7 +72,7 @@ userRouter.post('/login', validate(userLoginSchema), catchAsync(async (req, res)
     if (!user) {
         return res.status(400).send({ error: 'Invalid email or password' });
     }
-    const validPassword = await bcrypt.compare(atob(password), user.password);
+    const validPassword = await bcrypt.compare(password, user.password);
     if (!validPassword) {
         return res.status(400).send({ error: 'Invalid email or password' });
     }
