@@ -14,7 +14,6 @@ const checkAuth = (...roles) => {
                 message: 'Unauthorized'
             });
         }
-        console.log(roles)
         if (!roles.includes(decodedToken.role)) {
             return res.status(403).json({
                 message: 'Forbidden'

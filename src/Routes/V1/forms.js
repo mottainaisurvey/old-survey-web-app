@@ -47,7 +47,6 @@ formsRouter.get('/:id', checkAuth("user", 'admin'), catchAsync(async (req, res) 
     }
     const users = await User.find({ _id: { $in: form.AssignedUsers } });
     form.AssignedUsers = users.map(user => { return transfomUser(user) });
-    console.log(form)
     res.send({
         form: form,
         message: 'Forms fetched successfully'
