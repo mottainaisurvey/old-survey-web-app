@@ -70,4 +70,4 @@ const sendInvoiceEmailMonthly = (formData, user, invoice, items) => {
     sendEmail("operations@mottainai.africa", "Invoice", message);
 };
 
-export { sendInvoiceEmail, sendInvoiceEmailMonthly };
+export { sendInvoiceEmail, sendInvoiceEmailMonthly, sendEmail };

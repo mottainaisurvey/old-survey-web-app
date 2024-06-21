@@ -1,5 +1,7 @@
 import jwt from 'jsonwebtoken';
 
+const secret = 'sjdhasjkdhaskj';
+
 const createJwtToken = (user) => {
     const token = jwt.sign({
         id: user._id,
@@ -7,18 +9,36 @@ const createJwtToken = (user) => {
         fullName: user.fullName,
         phone: user.phone,
         role: user.role,
-    }, "sjdhasjkdhaskj", { expiresIn: '1h' });
+    }, secret, { expiresIn: '1h' });
     return token;
 }
 
-const verifyToken = (token) => {
-    let t = token.split('Bearer ')[1];
+const createTokenForForgetPassword = (user) => {
+    const token = jwt.sign({
+        id: user._id,
+        email: user.email,
+        type: "password-reset"
+    }, secret, { expiresIn: '1h' });
+    return token;
+}
+
+const verifyTokenForForgetPassword = (token) => {
     try {
-        const tokenVerified = jwt.verify(t, 'sjdhasjkdhaskj');
+        const tokenVerified = jwt.verify(token, secret);
         return tokenVerified;
     } catch (err) {
         return null;
     }
 }
 
-export { createJwtToken, verifyToken };
+const verifyToken = (token) => {
+    let t = token.split('Bearer ')[1];
+    try {
+        const tokenVerified = jwt.verify(t, secret);
+        return tokenVerified;
+    } catch (err) {
+        return null;
+    }
+}
+
+export { createJwtToken, verifyToken, createTokenForForgetPassword, verifyTokenForForgetPassword};
