@@ -77,7 +77,6 @@ app.post("/survey/:splitCodeResidential/:splitCodeCommercial", async (req, res) 
         splitCode = splitCodeCommercial;
     }
 
-    res.status(200).send("");
     const userInfo = {
         fullName: formData.full_name,
         email: formData.field_50.toLowerCase().trim(),
@@ -103,7 +102,8 @@ app.post("/survey/:splitCodeResidential/:splitCodeCommercial", async (req, res) 
     })
     sendInvoiceEmail(formData, userInfo, invoice);
     sendInvoiceSMS(formData, userInfo, invoice);
-
+    
+    res.status(200).send("");
 
 });
 
