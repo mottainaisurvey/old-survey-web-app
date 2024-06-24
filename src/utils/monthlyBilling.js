@@ -16,7 +16,7 @@ export async function saveData(formData) {
 
 export const createMonthlyBillCronJob = async () => {
     try {
-        const users = await User.find({ monthlyBilling: true });
+        const users = await User.find();
         await Promise.all(users.map(async user => {
             const data = await MonthlyBillData.find({ status: false, userId: user._id, isMonthly: true });
             if (data.length > 0) {
