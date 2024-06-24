@@ -141,7 +141,7 @@ const createMonthlyInvoice = async (user, items, building_id, splitCode) => {
         console.log(error.response.data);
         return null;
     }
-}
+} 
 
 const getPrice = (formData) => {
     if (formData.low_residential_price) {
