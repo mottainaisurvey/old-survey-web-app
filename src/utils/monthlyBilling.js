@@ -20,7 +20,6 @@ export const createMonthlyBillCronJob = async () => {
         const users = await User.find();
         await Promise.all(users.map(async user => {
             const data = await MonthlyBillData.find({ status: false, userId: user._id, isMonthly: true });
-            console.log(data)
             if (data.length > 0) {
                 const items = data.map(d => {
                     return {
@@ -30,6 +29,9 @@ export const createMonthlyBillCronJob = async () => {
                     }
                 });
                 try {
+                    console.log(user._doc)
+                    console.log("sdjhasjkds")
+
                     const invoice = await createMonthlyInvoice({
                         ...user._doc,
                         phone_number: user._doc.phone
