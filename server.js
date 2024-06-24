@@ -132,6 +132,7 @@ app.post("/survey/monthly/:splitCodeResidential/:splitCodeCommercial", async (re
     };
     const userDb = await User.findOne({ email: userInfo.email });
     const invoice = await createInvoiceZohoBooks(userInfo, formData);
+    console.log(invoice)
     saveData({
         userId: userDb._id,
         splitCode: splitCode,
@@ -143,7 +144,7 @@ app.post("/survey/monthly/:splitCodeResidential/:splitCodeCommercial", async (re
         transcationId: "",
         isMonthly: true,
     })
-    res.status(200).send("");
+    // res.status(200).send("");
 
 });
 
