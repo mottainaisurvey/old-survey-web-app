@@ -91,7 +91,7 @@ app.post("/survey/:splitCodeResidential/:splitCodeCommercial", async (req, res) 
     const invoice = await createInvoice(userInfo, formData, splitCode);
 
     saveData({
-        userId: userDb._id || "66212f85df2188147c7a81d7",//admin id
+        userId: userDb?._id || "66212f85df2188147c7a81d7",//admin id
         splitCode: splitCode,
         amount: getPrice(formData),
         quantity: formData.bin_qty_per_pickup * 1,
