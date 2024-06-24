@@ -25,7 +25,7 @@ export const createMonthlyBillCronJob = async () => {
                     return {
                         name: d.nameBin,
                         quantity: d.quantity,
-                        amount: d.amount * 100
+                        amount: d.amount * 100 
                     }
                 });
                 try {
