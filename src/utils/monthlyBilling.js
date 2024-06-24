@@ -8,6 +8,7 @@ import { createMonthlyInvoiceZoho } from './zohoBooks.js';
 export async function saveData(formData) {
     try {
         const data = await MonthlyBillData.create(formData);
+        console.log(data)
         return data;
     } catch (err) {
         throw err;
