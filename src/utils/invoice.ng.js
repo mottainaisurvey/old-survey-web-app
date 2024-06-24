@@ -111,7 +111,7 @@ const createMonthlyInvoice = async (user, items, building_id, splitCode) => {
         const totalAmount = items.reduce((acc, item) => {
             return acc + item.amount;
         })
-        console.log(items)
+        console.log(totalAmount)
        
         let data = {
             description: "Waste Disposal Service",
