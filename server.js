@@ -132,7 +132,6 @@ app.post("/survey/monthly/:splitCodeResidential/:splitCodeCommercial", async (re
     };
     const userDb = await User.findOne({ email: userInfo.email });
     const invoice = await createInvoiceZohoBooks(userInfo, formData);
-    console.log(invoice)
     saveData({
         userId: userDb?._id || "66212f85df2188147c7a81d7",
         splitCode: splitCode,
