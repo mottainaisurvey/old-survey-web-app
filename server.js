@@ -134,14 +134,13 @@ app.post("/survey/monthly/:splitCodeResidential/:splitCodeCommercial", async (re
     const invoice = await createInvoiceZohoBooks(userInfo, formData);
     console.log(invoice)
     saveData({
-        userId: userDb._id,
+        userId: userDb?._id || "66212f85df2188147c7a81d7",
         splitCode: splitCode,
         amount: getPrice(formData),
         quantity: formData.bin_qty_per_pickup * 1,
         nameBin: getBinType(formData),
         buildingId: formData.building_id,
         quickbookInvoices: invoice.invoice.invoice_id,
-        transcationId: "",
         isMonthly: true,
     })
     // res.status(200).send("");

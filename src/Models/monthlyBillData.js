@@ -41,7 +41,8 @@ const MonthlyBillDataSchema = new mongoose.Schema({
     },
     transcationId: {
         type: String,
-        required: true
+        required: true,
+        default: ""
     },
     isMonthly: {
         type: Boolean,

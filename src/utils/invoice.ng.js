@@ -184,7 +184,7 @@ const getPrice = (formData) => {
 
 
 const getBinType = (FormData) => {
-    return FormData.bin_type || FormData.socio_class;
+    return FormData.bin_type || FormData.socio_class || "Recycling Bin";
 }
 
 export { createInvoice, getPrice, getBinType, createMonthlyInvoice };
