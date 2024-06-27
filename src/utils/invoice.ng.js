@@ -113,7 +113,7 @@ const createMonthlyInvoice = async (user, items, building_id, splitCode) => {
         };
 
         const totalAmount = items.reduce((acc, item) => {
-            return acc + item.amount;
+            return acc + item.amount * item.quantity;
         }, 0)
         const totalVatTax = totalAmount * 0.075;
         console.log(totalAmount, "total amount")
