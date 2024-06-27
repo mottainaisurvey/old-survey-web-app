@@ -47,8 +47,8 @@ export const createMonthlyBillCronJob = async () => {
                         data[0]
                     )
                     console.log(zohoInvoice)
-                    sendInvoiceEmailMonthly(data[0], user, invoice, items);
-                    sendSmsMonthly(data[0], user, invoice, items);
+                    sendInvoiceEmailMonthly(data[0], user, invoice, itemsZohoBooks);
+                    sendSmsMonthly(data[0], user, invoice, itemsZohoBooks);
                     await MonthlyBillData.updateMany({ status: false, userId: user._id, isMonthly: true }, { status: true, transcationId: invoice.id });
                 } catch (err) {
                     console.error(err);
