@@ -173,7 +173,7 @@ const payInvoiceAmount = async (invoiceId) => {
     const url = `${baseUrl}/customerpayments`;
 
     const headers = await getHeaders();
-
+    console.log(invoice);
     const data = {
         "customer_id": invoice.customer_id,
         "date": moment().format("YYYY-MM-DD"),
