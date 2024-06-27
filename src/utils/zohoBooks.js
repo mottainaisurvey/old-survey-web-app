@@ -204,11 +204,11 @@ const getItemId = (name) => {
             return "5300119000000244114"
         case "6CBM SKIP BIN":
             return "5300119000000244123"
-        case "10CBM SKIP BIN":
+        case "10 CBM SKIP BIN":
             return "5300119000000244132"
-        case "18CBM SKIP BIN":
+        case "18 CBM DINO BIN_":
             return "5300119000000244149"
-        case "27 CBM COMPACTOR":
+        case "27 CBM COMPACTOR_":
             return "5300119000000244158"
         default:
             return "5300119000000095001"
