@@ -4,6 +4,7 @@ import { createMonthlyInvoice } from "./invoice.ng.js";
 import { sendInvoiceEmailMonthly } from './email.js';
 import { sendSmsMonthly } from './sms.js';
 import { createMonthlyInvoiceZoho } from './zohoBooks.js';
+import moment from 'moment';
 
 export async function saveData(formData) {
     try {
@@ -21,7 +22,14 @@ export const createMonthlyBillCronJob = async () => {
         await Promise.all(users.map(async user => {
             const data = await MonthlyBillData.find({ status: false, userId: user._id, isMonthly: true });
             if (data.length > 0) {
-                const items = data.map(d => {
+                const itemsPaystack = data.map(d => {
+                    return {
+                        name: `${d.nameBin} ${moment(d.createdAt).format('MMM Do YY')}` ,
+                        quantity: d.quantity,
+                        amount: d.amount * 100 
+                    }
+                });
+                const itemsZohoBooks = data.map(d => {
                     return {
                         name: d.nameBin,
                         quantity: d.quantity,
@@ -29,16 +37,13 @@ export const createMonthlyBillCronJob = async () => {
                     }
                 });
                 try {
-                    console.log(user._doc)
-                    console.log("sdjhasjkds")
-
                     const invoice = await createMonthlyInvoice({
                         ...user._doc,
                         phone_number: user._doc.phone
-                    }, items, data[0].buildingId, data[0].splitCode);
+                    }, itemsPaystack, data[0].buildingId, data[0].splitCode);
                     const zohoInvoice = await createMonthlyInvoiceZoho(
                         {...user._doc},
-                        items,
+                        itemsZohoBooks,
                         data[0]
                     )
                     console.log(zohoInvoice)

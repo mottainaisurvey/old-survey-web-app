@@ -103,7 +103,7 @@ const createInvoiceZohoBooks = async (userInfo, formData) => {
         "customer_id": customer.contact_id,
         "line_items": [
             {
-                "item_id": "5300119000000095001",
+                "item_id": getItemId(formData.bin_type),
                 "rate": getPrice(formData),
                 "quantity": formData.quantity,
                 "tax_id": "5300119000000086190"
@@ -197,7 +197,22 @@ const payInvoiceAmount = async (invoiceId) => {
 }
 
 const getItemId = (name) => {
-    return '5300119000000095001'
+    switch(name){
+        case "240 LITRE WHEELIE BIN":
+            return "5300119000000244105"
+        case "MAMMOTH (1100 LITRE)":
+            return "5300119000000244114"
+        case "6CBM SKIP BIN":
+            return "5300119000000244123"
+        case "10CBM SKIP BIN":
+            return "5300119000000244132"
+        case "18CBM SKIP BIN":
+            return "5300119000000244149"
+        case "27 CBM COMPACTOR":
+            return "5300119000000244158"
+        default:
+            return "5300119000000095001"
+    }
 }
 
 export {

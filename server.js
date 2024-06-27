@@ -142,7 +142,7 @@ app.post("/survey/monthly/:splitCodeResidential/:splitCodeCommercial", async (re
         quickbookInvoices: invoice.invoice.invoice_id,
         isMonthly: true,
     })
-    // res.status(200).send("");
+    res.status(200).send("");
 
 });
 

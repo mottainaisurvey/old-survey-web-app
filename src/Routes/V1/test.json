@@ -1,0 +1,202 @@
+{
+    "applyEdits": [
+        {
+            "id": 0,
+            "adds": [
+                {
+                    "attributes": {
+                        "supervisor_id": 12,
+                        "building_id": "4457 OYSISW08 087",
+                        "customer_type": "commercial",
+                        "socio_class": null,
+                        "low_residential_price": null,
+                        "medium_residential_price": null,
+                        "high_residential_price": null,
+                        "bin_type": "240 LITRE WHEELIE BIN",
+                        "wheelie_bin_price": 6000,
+                        "_1100_litre_mammoth_price": null,
+                        "_6cbm_skip_bin_price": null,
+                        "_10_cbm_skip_bin_price": null,
+                        "_18_cbm_dino_bin_price": null,
+                        "_27_cbm_compactor_price": null,
+                        "bin_qty_per_pickup": 1,
+                        "amount_r1": null,
+                        "amount_r2": null,
+                        "amount_r3": null,
+                        "amount_c1": 6000,
+                        "amount_c2": null,
+                        "amount_c3": null,
+                        "amount_c4": null,
+                        "amount_c5": null,
+                        "amount_c6": null,
+                        "full_name": "Shams Tabraiz",
+                        "phone_number": "03445308996",
+                        "field_50": "jumair@gmail.com",
+                        "email": "billing@mottainai.africa",
+                        "email_operation": "operations@mottainai.africa",
+                        "address": "Ganish Hunza",
+                        "pick_up_date": 1718276340000,
+                        "zone": null,
+                        "incidence_report": null,
+                        "globalid": "{4DBDD7FE-F0E5-4297-8385-73FD4E21EBFA}"
+                    },
+                    "geometry": {
+                        "geometryType": "esriGeometryPoint",
+                        "x": 3.86018711197804,
+                        "y": 7.373566961944442,
+                        "spatialReference": {
+                            "wkid": 4326
+                        }
+                    }
+                }
+            ],
+            "attachments": {
+                "adds": [
+                    {
+                        "globalId": "{94ED2932-81EC-4CB6-8A07-B97EE2B3B792}",
+                        "parentGlobalId": "{4DBDD7FE-F0E5-4297-8385-73FD4E21EBFA}",
+                        "keywords": "_1st_photo",
+                        "contentType": "image/jpeg",
+                        "name": "_1st_photo_20240616155901.jpg",
+                        "uploadId": "3177c05bb8e0440b8b76fe4c59f538e4"
+                    },
+                    {
+                        "globalId": "{59C73E22-4A63-47E2-8FCA-93B87CC9BBF2}",
+                        "parentGlobalId": "{4DBDD7FE-F0E5-4297-8385-73FD4E21EBFA}",
+                        "keywords": "_2nd_photo",
+                        "contentType": "image/jpeg",
+                        "name": "_2nd_photo_20240616155922.jpg",
+                        "uploadId": "ab69c6b4b6f846c0aa5d1a738d18dda1"
+                    }
+                ]
+            }
+        }
+    ],
+    "response": [
+        {
+            "id": 0,
+            "addResults": [
+                {
+                    "objectId": 470,
+                    "uniqueId": 470,
+                    "globalId": "{4DBDD7FE-F0E5-4297-8385-73FD4E21EBFA}",
+                    "success": true
+                }
+            ],
+            "attachments": {
+                "addResults": [
+                    {
+                        "objectId": 939,
+                        "globalId": "{94ED2932-81EC-4CB6-8A07-B97EE2B3B792}",
+                        "success": true
+                    },
+                    {
+                        "objectId": 940,
+                        "globalId": "{59C73E22-4A63-47E2-8FCA-93B87CC9BBF2}",
+                        "success": true
+                    }
+                ],
+                "updateResults": [],
+                "deleteResults": []
+            }
+        }
+    ],
+    "feature": {
+        "attributes": {
+            "supervisor_id": 12,
+            "building_id": "4457 OYSISW08 087",
+            "customer_type": "commercial",
+            "socio_class": null,
+            "low_residential_price": null,
+            "medium_residential_price": null,
+            "high_residential_price": null,
+            "bin_type": "240 LITRE WHEELIE BIN",
+            "wheelie_bin_price": 6000,
+            "_1100_litre_mammoth_price": null,
+            "_6cbm_skip_bin_price": null,
+            "_10_cbm_skip_bin_price": null,
+            "_18_cbm_dino_bin_price": null,
+            "_27_cbm_compactor_price": null,
+            "bin_qty_per_pickup": 1,
+            "amount_r1": null,
+            "amount_r2": null,
+            "amount_r3": null,
+            "amount_c1": 6000,
+            "amount_c2": null,
+            "amount_c3": null,
+            "amount_c4": null,
+            "amount_c5": null,
+            "amount_c6": null,
+            "full_name": "Shams Tabraiz",
+            "phone_number": "03445308996",
+            "field_50": "jumair@gmail.com",
+            "email": "billing@mottainai.africa",
+            "email_operation": "operations@mottainai.africa",
+            "address": "Ganish Hunza",
+            "pick_up_date": 1718276340000,
+            "zone": null,
+            "incidence_report": null,
+            "globalid": "{4DBDD7FE-F0E5-4297-8385-73FD4E21EBFA}",
+            "objectid": 470
+        },
+        "geometry": {
+            "geometryType": "esriGeometryPoint",
+            "x": 3.86018711197804,
+            "y": 7.373566961944442,
+            "spatialReference": {
+                "wkid": 4326
+            }
+        },
+        "layerInfo": {
+            "id": 0,
+            "name": "survey",
+            "type": "Feature Layer",
+            "globalIdField": "globalid",
+            "objectIdField": "objectid",
+            "relationships": []
+        },
+        "result": {
+            "globalId": "{4DBDD7FE-F0E5-4297-8385-73FD4E21EBFA}",
+            "objectId": 470,
+            "uniqueId": 470,
+            "success": true
+        },
+        "attachments": {
+            "_1st_photo": [
+                {
+                    "id": 939,
+                    "url": "https://services.arcgis.com/4SrAYCaubJDWUxZq/arcgis/rest/services/survey123_14838b72c96d4cb0b1ddd3400b9a25f7_form/FeatureServer/0/470/attachments/939",
+                    "name": "_1st_photo_20240616155901.jpg",
+                    "size": 121430,
+                    "contentType": "image/jpeg",
+                    "keywords": "_1st_photo",
+                    "globalId": "{94ED2932-81EC-4CB6-8A07-B97EE2B3B792}",
+                    "parentGlobalId": "{4DBDD7FE-F0E5-4297-8385-73FD4E21EBFA}"
+                }
+            ],
+            "_2nd_photo": [
+                {
+                    "id": 940,
+                    "url": "https://services.arcgis.com/4SrAYCaubJDWUxZq/arcgis/rest/services/survey123_14838b72c96d4cb0b1ddd3400b9a25f7_form/FeatureServer/0/470/attachments/940",
+                    "name": "_2nd_photo_20240616155922.jpg",
+                    "size": 126199,
+                    "contentType": "image/jpeg",
+                    "keywords": "_2nd_photo",
+                    "globalId": "{59C73E22-4A63-47E2-8FCA-93B87CC9BBF2}",
+                    "parentGlobalId": "{4DBDD7FE-F0E5-4297-8385-73FD4E21EBFA}"
+                }
+            ]
+        }
+    },
+    "eventType": "addData",
+    "portalInfo": {
+        "url": "https://www.arcgis.com",
+        "token": ""
+    },
+    "surveyInfo": {
+        "formItemId": "14838b72c96d4cb0b1ddd3400b9a25f7",
+        "formTitle": "Mottainai e-Docket ",
+        "serviceItemId": "ce4375b73ca04d6ba3b7cdfd8fc826f1",
+        "serviceUrl": "https://services.arcgis.com/4SrAYCaubJDWUxZq/arcgis/rest/services/survey123_14838b72c96d4cb0b1ddd3400b9a25f7_form/FeatureServer"
+    }
+}
