@@ -141,7 +141,7 @@ const createMonthlyInvoice = async (user, items, building_id, splitCode) => {
         }
 
         const response = await axios.post(url, data, { headers });
-        console.log(response.data.data)
+        console.log(response.data)
         return response.data.data;
     } catch (error) {
         console.log(error.response.data);

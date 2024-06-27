@@ -146,8 +146,7 @@ const createMonthlyInvoiceZoho = async (userInfo, items, formData) => {
         }
 
         const response = await axios.post(url, data, { headers });
-        console.log(response.data.data)
-        return response.data.data;
+        return response.data;
     } catch (error) {
         console.log(error.response.data);
         return null;
