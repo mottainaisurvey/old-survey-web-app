@@ -1,10 +1,16 @@
 import axios from "axios";
 import { getPrice } from "./invoice.ng.js";
 import moment from "moment";
+import ZohoToken from "../Models/zohoToken.js";
 
 const baseUrl = "https://www.zohoapis.com/books/v3";
 
 const getAccessToken = async () => {
+
+    const existingToken = await ZohoToken.findOne();
+    if (existingToken) {
+        return existingToken.access_token;
+    }
     const url = `https://accounts.zoho.com/oauth/v2/token`;
     const headers = {
         "Content-Type": "application/x-www-form-urlencoded",
@@ -21,6 +27,7 @@ const getAccessToken = async () => {
 
     try {
         const response = await axios.post(url, data, { headers });
+        ZohoToken.create({ access_token: response.data.access_token });
         return response.data;
     } catch (error) {
         console.log(error.response.data);
