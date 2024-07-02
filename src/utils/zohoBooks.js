@@ -103,7 +103,7 @@ const createCustomer = async (userInfo, formData) => {
 const createInvoiceZohoBooks = async (userInfo, formData) => {
     const url = `${baseUrl}/invoices`;
     const headers = await getHeaders();
-
+    console.log(headers)
     const customer = await findOrCreateCustomer(userInfo, formData);
     console.log(customer)
     const data = {
