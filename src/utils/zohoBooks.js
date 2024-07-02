@@ -66,7 +66,7 @@ const findOrCreateCustomer = async (userInfo, formData) => {
             return await createCustomer(userInfo, formData);
         }
     } catch (error) {
-        console.log(error.response.data);
+        console.log(error.response.data, "customer finding error");
         return error.response.data;
     }
 }
@@ -123,7 +123,7 @@ const createInvoiceZohoBooks = async (userInfo, formData) => {
         const response = await axios.post(url, data, { headers });
         return response.data;
     } catch (error) {
-        console.log(error.response.data);
+        console.log(error.response.data, "invoice error");
         return error.response.data;
     }
 }
