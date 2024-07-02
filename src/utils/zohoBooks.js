@@ -9,7 +9,7 @@ const getAccessToken = async () => {
 
     const existingToken = await ZohoToken.findOne();
     if (existingToken) {
-        return existingToken.access_token;
+        return existingToken;
     }
     const url = `https://accounts.zoho.com/oauth/v2/token`;
     const headers = {
