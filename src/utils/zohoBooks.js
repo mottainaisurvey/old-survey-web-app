@@ -52,7 +52,7 @@ const findOrCreateCustomer = async (userInfo, formData) => {
     }
 
     try {
-        const response = await axios.get(url, { headers, params: data });
+        const response = await axios.get(url, data, { headers });
         if (response.data.contacts.length > 0) {
             return response.data.contacts[0];
         } else {
@@ -144,7 +144,7 @@ const createMonthlyInvoiceZoho = async (userInfo, items, formData) => {
             "line_items": formatedItems,
             "due_date": moment().add("days", 2).format("YYYY-MM-DD"),
         }
- 
+
         const response = await axios.post(url, data, { headers });
         return response.data;
     } catch (error) {
@@ -196,7 +196,7 @@ const payInvoiceAmount = async (invoiceId) => {
 }
 
 const getItemId = (name) => {
-    switch(name){
+    switch (name) {
         case "240 LITRE WHEELIE BIN":
             return "5300119000000244105"
         case "MAMMOTH (1100 LITRE)":
