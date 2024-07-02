@@ -51,7 +51,7 @@ const getHeaders = async () => {
 
 const findOrCreateCustomer = async (userInfo, formData) => {
     //find customer
-    const url = `${baseUrl}/contacts`;
+    const url = `${baseUrl}/contacts?contact_name=${formData.building_id}`;
     const headers = await getHeaders();
 
     const data = {
@@ -59,7 +59,7 @@ const findOrCreateCustomer = async (userInfo, formData) => {
     }
 
     try {
-        const response = await axios.get(url, data, { headers });
+        const response = await axios.get(url, { headers });
         if (response.data.contacts.length > 0) {
             return response.data.contacts[0];
         } else {
