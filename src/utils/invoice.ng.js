@@ -21,12 +21,12 @@ const getClient = async (userInfo) => {
 };
 
 const getInvoiceToken = () => {
-    return "PAYSTACK_KEY2_REDACTED" 
+    // return "PAYSTACK_KEY2_REDACTED" 
     // return "PAYSTACK_TEST_KEY_REDACTED"
 
 
     //new test key PAYSTACK_TEST_KEY2_REDACTED
-    //new live key PAYSTACK_SECRET_KEY_REDACTED
+    return 'PAYSTACK_SECRET_KEY_REDACTED'
 };
 
 const createClient = async (userInfo) => {
