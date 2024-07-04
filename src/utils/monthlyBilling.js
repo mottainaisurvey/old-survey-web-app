@@ -36,6 +36,7 @@ export const createMonthlyBillCronJob = async () => {
                         amount: d.amount * 100 
                     }
                 });
+                const total = itemsPaystack.reduce((acc, item) => acc + item.amount * item.quantity, 0);
                 try {
                     const invoice = await createMonthlyInvoice({
                         ...user._doc,
@@ -48,8 +49,8 @@ export const createMonthlyBillCronJob = async () => {
                         data[0]
                     )
                     console.log(zohoInvoice)
-                    sendInvoiceEmailMonthly(data[0], user, invoice, itemsZohoBooks);
-                    sendSmsMonthly(data[0], user, invoice, itemsZohoBooks);
+                    sendInvoiceEmailMonthly(data[0], user, invoice, itemsZohoBooks, total);
+                    sendSmsMonthly(data[0], user, invoice, itemsZohoBooks, total);
                     await MonthlyBillData.updateMany({ status: false, userId: user._id, isMonthly: true }, { status: true, transcationId: invoice.id, quickbookInvoices: zohoInvoice.invoice.invoice_id});
                 } catch (err) {
                     console.error(err);
