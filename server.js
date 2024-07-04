@@ -57,7 +57,7 @@ app.options("/survey", (req, res) => {
         "Access-Control-Allow-Headers": "Content-Type",
         "Access-Control-Max-Age": "3600",
     };
-    res.set(headers);
+    res.set(headers); 
     res.send("").status(200);
 });
 
