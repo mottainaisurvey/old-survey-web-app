@@ -57,8 +57,6 @@ const createInvoice = async (user, formData, splitCode) => {
         const url = "https://api.paystack.co/paymentrequest";
         const token = getInvoiceToken();
         let client = await getClient(user);
-        console.log("--------------------------client paystack----------------------")
-        console.log(client)
 
         const perUnitPrice = getPrice(formData);
 
@@ -66,6 +64,8 @@ const createInvoice = async (user, formData, splitCode) => {
         if (!client) {
             client = await createClient(user);
         }
+        console.log("--------------------------client paystack----------------------")
+        console.log(client)
 
         const headers = {
             Authorization: `Bearer ${token}`,
@@ -116,19 +116,19 @@ const createMonthlyInvoice = async (user, items, building_id, splitCode) => {
         };
 
         const totalAmount = items.reduce((acc, item) => {
-            return acc + item.amount * item.quantity; 
+            return acc + item.amount * item.quantity;
         }, 0)
         const totalVatTax = totalAmount * 0.075;
         console.log(totalAmount, "total amount")
         console.log(totalVatTax, "total vat tax")
-       
+
         let data = {
             description: "Waste Disposal Service",
             line_items: items,
             tax: [
                 {
                     name: "VAT",
-                    amount: totalVatTax 
+                    amount: totalVatTax
                 }
             ],
             customer: client.customer_code,
@@ -150,7 +150,7 @@ const createMonthlyInvoice = async (user, items, building_id, splitCode) => {
         console.log(error.response.data);
         return null;
     }
-} 
+}
 
 const getPrice = (formData) => {
     if (formData.low_residential_price) {
