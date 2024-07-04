@@ -87,6 +87,8 @@ const createInvoice = async (user, formData, splitCode) => {
             description: `Your Bulliding ID is #${formData.building_id}`,
             due_date: moment().add(2, "days").format("YYYY-MM-DD")
         }
+        console.log('--------------------data--------------------')
+        console.log(data)
         if (splitCode) {
             data = {
                 ...data,
