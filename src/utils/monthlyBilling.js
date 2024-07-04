@@ -44,7 +44,7 @@ export const createMonthlyBillCronJob = async () => {
                     }, itemsPaystack, data[0].buildingId, data[0].splitCode);
                      
                     const zohoInvoice = await createMonthlyInvoiceZoho(
-                        {...user._doc}, 
+                        {...user._doc},  
                         itemsZohoBooks,
                         data[0]
                     )
