@@ -27,7 +27,7 @@ export const createMonthlyBillCronJob = async () => {
             if (!customer) return;
             const allBills = await MonthlyBillData.find({ status: false, buildingId: customer.buildingId, isMonthly: true });
             const allBillsGrouped = await MonthlyBillData.aggregate([
-                { $match: { status: false, buildingId: building._id, isMonthly: true } },
+                { $match: { status: false, buildingId: building, isMonthly: true } },
                 // { $group: { _id: "$splitCode", bills: { $push: "$$ROOT" } } }
             ]);
 
