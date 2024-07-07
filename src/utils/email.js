@@ -65,10 +65,33 @@ const sendInvoiceEmailMonthly = (formData, user, invoice, items, totalamount) =>
     MOTTAINAI RECYCLING`
 
     if (user.email) {
-        sendEmail(user.email, "Invoice", message);
+        sendEmail(user.email, "Monthly Invoice for " + moment().subtract(1, 'months'), message);
     }
-    sendEmail("billing@mottainai.africa", "Invoice", message);
-    sendEmail("operations@mottainai.africa", "Invoice", message);
+    sendEmail("billing@mottainai.africa", "Monthly Invoice for " + moment().subtract(1, 'months'), message);
+    sendEmail("operations@mottainai.africa", "Monthly Invoice for " + moment().subtract(1, 'months'), message);
 };
 
-export { sendInvoiceEmail, sendInvoiceEmailMonthly, sendEmail };
+
+const sendNotificationMonthly = (formData, user, unitPrice) =>{
+
+    const message = `🌟 Hello ${user.fullName}! 🌟\n
+    Thank you for your commitment to a cleaner environment!\n
+    Your recent bin pickups of ${numberToText.convertToText(formData.bin_qty_per_pickup)} ${getBinType(formData)} at building ID #${formData.building_id} are commendable. 🏢♻️\n
+    Your total amount due is ${unitPrice * formData.bin_qty_per_pickup} NGN with a unit price of ${unitPrice}NGN . we will be sending you an invoice at the end of the month.\n
+    Your contribution matters! Together, we're creating a greener future. Let's keep up the great work! 💚🌍\n
+    
+    
+    Best regards,\n
+    MOTTAINAI RECYCLING`;
+    if (formData.email) {
+        sendEmail(formData.email, "Invoice", message);
+    }
+    if (formData.field_50) {
+        sendEmail(formData.field_50, "Invoice", message);
+    }
+    if (formData.email_operation) {
+        sendEmail(formData.email_operation, "Invoice", message);
+    }
+}
+
+export { sendInvoiceEmail, sendInvoiceEmailMonthly, sendEmail, sendNotificationMonthly };

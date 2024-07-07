@@ -51,4 +51,13 @@ const sendSmsMonthly = (formData, user, invoice, items) => {
     sendSmsToMobile(user.phone, message);
 }
 
-export { sendInvoiceSMS, sendSmsToMobile , sendSmsMonthly};
+
+const sendSmsNotificationMonthly = (formData, user, unitprice) => {
+    const message = `Hello ${user.fullName}! Thanks for your commitment! Recent pickups of ${numberToText.convertToText(formData.bin_qty_per_pickup)} ${getBinType(formData)} at building #${formData.building_id} are commendable. 
+    Total due: ${formData.bin_qty_per_pickup * unitprice}.
+     we will be sending you an invoice at the end of the month.
+    Let's keep up the great work!`;
+    sendSmsToMobile(user.phone, message);
+
+}
+export { sendInvoiceSMS, sendSmsToMobile, sendSmsMonthly, sendSmsNotificationMonthly };

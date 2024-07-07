@@ -2,8 +2,8 @@ import express from "express";
 import bodyParser from "body-parser";
 import cors from "cors";
 import { createInvoice, getBinType, getPrice } from "./src/utils/invoice.ng.js";
-import { sendInvoiceSMS } from "./src/utils/sms.js";
-import { sendInvoiceEmail } from "./src/utils/email.js";
+import { sendInvoiceSMS, sendSmsNotificationMonthly } from "./src/utils/sms.js";
+import { sendInvoiceEmail, sendNotificationMonthly } from "./src/utils/email.js";
 import { createInvoiceZohoBooks, payInvoiceAmount } from "./src/utils/zohoBooks.js";
 import { exec } from "child_process";
 import router from "./src/Routes/V1/route.js";
@@ -43,7 +43,7 @@ app.use('/', router);
 createMonthlyBillCronJob();
 
 cron.schedule("0 0 1 * *", async () => {
-    createMonthlyBillCronJob(); 
+    createMonthlyBillCronJob();
 })
 
 
@@ -154,6 +154,9 @@ app.post("/survey/monthly/:splitCodeResidential/:splitCodeCommercial", async (re
         buildingId: formData.building_id,
         isMonthly: true,
     })
+
+    sendSmsNotificationMonthly(formData, userInfo, getPrice(formData));
+    sendNotificationMonthly(formData, userInfo, getPrice(formData));
     res.status(200).send("");
 
 });
