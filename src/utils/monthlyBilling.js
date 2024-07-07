@@ -25,7 +25,7 @@ export const createMonthlyBillCronJob = async () => {
         await Promise.all(allBuildings.map(async building => {
             const customer = await CustomerData.find({ buildingId: building });
             const allBills = await MonthlyBillData.find({ status: false, buildingId: building._id, isMonthly: true });
-
+            console.log(customer)
             const groupBySplitCodes = allBills.reduce((acc, bill) => {
                 if (!acc[bill.splitCode]) {
                     acc[bill.splitCode] = [];
@@ -63,7 +63,7 @@ export const createMonthlyBillCronJob = async () => {
                     )
                     sendInvoiceEmailMonthly(data[0], customer, invoice, itemsZohoBooks, total);
                     sendSmsMonthly(data[0], customer, invoice, itemsZohoBooks, total);
-                    await MonthlyBillData.updateMany({ status: false, buildingId: building._id, splitCode }, { status: true, transcationId: invoice.id, quickbookInvoices: zohoInvoice.invoice.invoice_id });
+                    // await MonthlyBillData.updateMany({ status: false, buildingId: building._id, splitCode }, { status: true, transcationId: invoice.id, quickbookInvoices: zohoInvoice.invoice.invoice_id });
                 } catch (err) {
                     console.error(err);
                 }
