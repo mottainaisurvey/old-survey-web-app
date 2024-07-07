@@ -43,7 +43,7 @@ app.use('/', router);
 createMonthlyBillCronJob();
 
 cron.schedule("0 0 1 * *", async () => {
-    createMonthlyBillCronJob();
+    createMonthlyBillCronJob(); 
 })
 
 
