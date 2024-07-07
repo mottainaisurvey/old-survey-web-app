@@ -23,7 +23,8 @@ export const createMonthlyBillCronJob = async () => {
         const allBuildings = await CustomerData.find().distinct('buildingId');
 
         await Promise.all(allBuildings.map(async building => {
-            const customer = await CustomerData.find({ buildingId: building });
+            const customer = await CustomerData.findOne({ buildingId: building });
+            if(!customer) return;
             const allBills = await MonthlyBillData.find({ status: false, buildingId: building._id, isMonthly: true });
             console.log(customer)
             const groupBySplitCodes = allBills.reduce((acc, bill) => {
