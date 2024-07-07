@@ -19,7 +19,6 @@ export async function saveData(formData) {
 
 export const createMonthlyBillCronJob = async () => {
     try {
-        const customers = await CustomerData.find();
         const allBuildings = await CustomerData.find().distinct('buildingId');
 
         await Promise.all(allBuildings.map(async building => {
@@ -36,7 +35,6 @@ export const createMonthlyBillCronJob = async () => {
 
             Object.keys(groupBySplitCodes).forEach(async (splitCode) => {
                 const data = groupBySplitCodes[splitCode];
-                console.log(data)
                 const itemsPaystack = data.map(bill => {
                     return {
                         name: `${bill.nameBin} ${moment(bill.createdAt).format('MMM Do YY')}`,
