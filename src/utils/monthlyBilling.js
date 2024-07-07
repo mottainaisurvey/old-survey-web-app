@@ -50,6 +50,7 @@ export const createMonthlyBillCronJob = async () => {
                     }
                 });
                 const total = itemsPaystack.reduce((acc, item) => acc + item.amount * item.quantity, 0);
+                console.log(customer)
                 try {
                     const invoice = await createMonthlyInvoice({
                         ...customer,
