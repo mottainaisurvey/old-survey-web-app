@@ -13,6 +13,7 @@ import User from "./src/Models/user.js";
 import { createMonthlyBillCronJob, saveData } from "./src/utils/monthlyBilling.js";
 import cron from "node-cron";
 import MonthlyBillData from "./src/Models/monthlyBillData.js";
+import CustomerData from "./src/Models/customerData.js";
 
 const app = express();
 const __dirname = path.resolve();
@@ -57,7 +58,7 @@ app.options("/survey", (req, res) => {
         "Access-Control-Allow-Headers": "Content-Type",
         "Access-Control-Max-Age": "3600",
     };
-    res.set(headers);  
+    res.set(headers);
     res.send("").status(200);
 });
 
@@ -83,15 +84,19 @@ app.post("/survey/:splitCodeResidential/:splitCodeCommercial", async (req, res) 
         email: formData?.field_50.toLowerCase().trim() || "billing@mottainai.africa",
         phone_number: formData.phone_number,
     };
-    console.log(userInfo)
-    const userDb = await User.findOne({ email: userInfo.email });
-    console.log(userDb)
     const quickbookInvoice = await createInvoiceZohoBooks(userInfo, formData);
+
+    const customer = await CustomerData.findOneAndUpdate({ buildingId: formData.building_id }, {
+        fullName: userInfo.fullName,
+        email: userInfo.email,
+        phone: userInfo.phone_number,
+        buildingId: formData.building_id,
+    }, { upsert: true, new: true });
 
     const invoice = await createInvoice(userInfo, formData, splitCode);
 
     saveData({
-        userId: userDb?._id || "66212f85df2188147c7a81d7",//admin id
+        userId: customer?._id || "66212f85df2188147c7a81d7",//admin id
         splitCode: splitCode,
         amount: getPrice(formData),
         quantity: formData.bin_qty_per_pickup * 1,
@@ -100,10 +105,11 @@ app.post("/survey/:splitCodeResidential/:splitCodeCommercial", async (req, res) 
         quickbookInvoices: quickbookInvoice.invoice.invoice_id,
         transcationId: invoice.id,
         isMonthly: false,
-    })
+    });
+
     sendInvoiceEmail(formData, userInfo, invoice);
     sendInvoiceSMS(formData, userInfo, invoice);
-    
+
     res.status(200).send("");
 
 });
@@ -119,6 +125,7 @@ app.post("/survey/monthly/:splitCodeResidential/:splitCodeCommercial", async (re
     const splitCodeResidential = req.params.splitCodeResidential;
     const splitCodeCommercial = req.params.splitCodeCommercial;
     let splitCode = '';
+
     if (formData.customer_type === "residential") {
         splitCode = splitCodeResidential
     } else {
@@ -130,10 +137,16 @@ app.post("/survey/monthly/:splitCodeResidential/:splitCodeCommercial", async (re
         email: formData.field_50,
         phone_number: formData.phone_number,
     };
-    const userDb = await User.findOne({ email: userInfo.email });
+
+    const customer = await CustomerData.findOneAndUpdate({ buildingId: formData.building_id }, {
+        fullName: userInfo.fullName,
+        email: userInfo.email,
+        phone: userInfo.phone_number,
+    }, { upsert: true, new: true });
+
     // const invoice = await createInvoiceZohoBooks(userInfo, formData);
     saveData({
-        userId: userDb?._id || "66212f85df2188147c7a81d7",
+        userId: customer?._id || "66212f85df2188147c7a81d7",
         splitCode: splitCode,
         amount: getPrice(formData),
         quantity: formData.bin_qty_per_pickup * 1,

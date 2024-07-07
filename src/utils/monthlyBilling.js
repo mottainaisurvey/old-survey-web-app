@@ -5,6 +5,7 @@ import { sendInvoiceEmailMonthly } from './email.js';
 import { sendSmsMonthly } from './sms.js';
 import { createMonthlyInvoiceZoho } from './zohoBooks.js';
 import moment from 'moment';
+import CustomerData from '../Models/customerData.js';
 
 export async function saveData(formData) {
     try {
@@ -18,44 +19,55 @@ export async function saveData(formData) {
 
 export const createMonthlyBillCronJob = async () => {
     try {
-        const users = await User.find();
-        await Promise.all(users.map(async user => {
-            const data = await MonthlyBillData.find({ status: false, userId: user._id, isMonthly: true });
-            if (data.length > 0) {
-                const itemsPaystack = data.map(d => {
+        const customers = await CustomerData.find();
+        const allBuildings = await CustomerData.find().distinct('buildingId');
+
+        await Promise.all(allBuildings.map(async building => {
+            const customer = await CustomerData.find({ buildingId: building });
+            const allBills = await MonthlyBillData.find({ status: false, buildingId: building._id, isMonthly: true });
+
+            const groupBySplitCodes = allBills.reduce((acc, bill) => {
+                if (!acc[bill.splitCode]) {
+                    acc[bill.splitCode] = [];
+                }
+                acc[bill.splitCode].push(bill);
+                return acc;
+            });
+
+            Object.entries(groupBySplitCodes).forEach(async ([splitCode, data]) => {
+                const itemsPaystack = data.map(bill => {
                     return {
-                        name: `${d.nameBin} ${moment(d.createdAt).format('MMM Do YY')}` ,
-                        quantity: d.quantity,
-                        amount: d.amount * 100 
+                        name: `${bill.nameBin} ${moment(bill.createdAt).format('MMM Do YY')}`,
+                        quantity: bill.quantity,
+                        amount: bill.amount * 100
                     }
                 });
-                const itemsZohoBooks = data.map(d => {
+                const itemsZohoBooks = data.map(bill => {
                     return {
-                        name: d.nameBin,
-                        quantity: d.quantity,
-                        amount: d.amount * 100 
+                        name: bill.nameBin,
+                        quantity: bill.quantity,
+                        amount: bill.amount * 100
                     }
                 });
                 const total = itemsPaystack.reduce((acc, item) => acc + item.amount * item.quantity, 0);
                 try {
                     const invoice = await createMonthlyInvoice({
-                        ...user._doc,
-                        phone_number: user._doc.phone
-                    }, itemsPaystack, data[0].buildingId, data[0].splitCode);
-                     
+                        ...customer,
+                        phone_number: customer.phone
+                    }, itemsPaystack, data[0].buildingId, splitCode);
+
                     const zohoInvoice = await createMonthlyInvoiceZoho(
-                        {...user._doc},  
+                        { ...customer._doc },
                         itemsZohoBooks,
                         data[0]
                     )
-                    console.log(zohoInvoice)
-                    sendInvoiceEmailMonthly(data[0], user, invoice, itemsZohoBooks, total);
-                    sendSmsMonthly(data[0], user, invoice, itemsZohoBooks, total);
-                    await MonthlyBillData.updateMany({ status: false, userId: user._id, isMonthly: true }, { status: true, transcationId: invoice.id, quickbookInvoices: zohoInvoice.invoice.invoice_id});
+                    sendInvoiceEmailMonthly(data[0], customer, invoice, itemsZohoBooks, total);
+                    sendSmsMonthly(data[0], customer, invoice, itemsZohoBooks, total);
+                    await MonthlyBillData.updateMany({ status: false, buildingId: building._id, splitCode }, { status: true, transcationId: invoice.id, quickbookInvoices: zohoInvoice.invoice.invoice_id });
                 } catch (err) {
                     console.error(err);
                 }
-            }
+            })
         }));
     } catch (err) {
         console.error(err);
