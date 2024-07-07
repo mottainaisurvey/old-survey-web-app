@@ -62,7 +62,7 @@ export const createMonthlyBillCronJob = async () => {
                     )
                     sendInvoiceEmailMonthly(data[0], customer, invoice, itemsZohoBooks, total);
                     sendSmsMonthly(data[0], customer, invoice, itemsZohoBooks, total);
-                    // await MonthlyBillData.updateMany({ status: false, buildingId: building._id, splitCode }, { status: true, transcationId: invoice.id, quickbookInvoices: zohoInvoice.invoice.invoice_id });
+                    await MonthlyBillData.updateMany({ status: false, buildingId: building, splitCode }, { status: true, transcationId: invoice.id, quickbookInvoices: zohoInvoice.invoice.invoice_id });
                 } catch (err) {
                     console.error(err);
                 }
