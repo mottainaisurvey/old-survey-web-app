@@ -62,7 +62,7 @@ const findOrCreateCustomer = async (userInfo, formData) => {
         const response = await axios.get(url, { headers });
         if (response.data.contacts.length > 0) {
             console.log("-------------------customer found-------------------")
-            console.log(customer.length)
+            console.log(response.data.contacts.length)
             console.log(response.data.contacts)
             return response.data.contacts[0];
         } else {
