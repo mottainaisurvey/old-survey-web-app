@@ -53,7 +53,7 @@ export const createMonthlyBillCronJob = async () => {
                 console.log({...customer._doc})
                 try {
                     const invoice = await createMonthlyInvoice({
-                        ...customer,
+                        ...customer._doc,
                         phone_number: customer.phone
                     }, itemsPaystack, data[0].buildingId, splitCode);
 
