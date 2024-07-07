@@ -61,10 +61,12 @@ const findOrCreateCustomer = async (userInfo, formData) => {
     try {
         const response = await axios.get(url, { headers });
         if (response.data.contacts.length > 0) {
-            console.log("-------------------customer found-------------------")
-            console.log(response.data.contacts.length)
-            console.log(response.data.contacts)
-            return response.data.contacts[0];
+            const contact = response.data.contacts.find((contact) => contact.contact_name === formData.building_id);
+            if(contact){
+                return contact;
+            }else{
+                return await createCustomer(userInfo, formData);
+            }
         } else {
             return await createCustomer(userInfo, formData);
         }
