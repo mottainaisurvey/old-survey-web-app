@@ -33,10 +33,9 @@ export const createMonthlyBillCronJob = async () => {
                 }
                 groupBySplitCodes[bill.splitCode].push(bill);
             });
-            console.log("-------------------groupBySplitCodes--------------------")
 
-            console.log(groupBySplitCodes)
-            Object.entries(groupBySplitCodes).forEach(async ([splitCode, data]) => {
+            Object.keys(groupBySplitCodes).forEach(async (splitCode) => {
+                const data = groupBySplitCodes[splitCode];
                 const itemsPaystack = data.map(bill => {
                     return {
                         name: `${bill.nameBin} ${moment(bill.createdAt).format('MMM Do YY')}`,
