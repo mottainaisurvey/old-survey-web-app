@@ -20,12 +20,12 @@ export async function saveData(formData) {
 export const createMonthlyBillCronJob = async () => {
     try {
         const allBuildings = await CustomerData.find().distinct('buildingId');
-
+        const allCustomer = await CustomerData.find();
+        console.log(allCustomer)
         await Promise.all(allBuildings.map(async building => {
-            console.log(building)
-            const customer = await CustomerData.findOne({ buildingId: building._id });
+            const customer = await CustomerData.findOne({ buildingId: building });
             if (!customer) return;
-            const allBills = await MonthlyBillData.find({ status: false, buildingId: customer.buildingId, isMonthly: true });
+            const allBills = await MonthlyBillData.find({ status: false, buildingId: building, isMonthly: true });
             const groupBySplitCodes = {}
             allBills.forEach(bill => {
                 if (!groupBySplitCodes[bill.splitCode]) {
