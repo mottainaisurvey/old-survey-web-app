@@ -20,8 +20,6 @@ export async function saveData(formData) {
 export const createMonthlyBillCronJob = async () => {
     try {
         const allBuildings = await CustomerData.find().distinct('buildingId');
-        const allCustomer = await CustomerData.find();
-        console.log(allCustomer)
         await Promise.all(allBuildings.map(async building => {
             const customer = await CustomerData.findOne({ buildingId: building });
             if (!customer) return;
@@ -51,7 +49,6 @@ export const createMonthlyBillCronJob = async () => {
                     }
                 });
                 const total = itemsPaystack.reduce((acc, item) => acc + item.amount * item.quantity, 0);
-                console.log({...customer._doc})
                 try {
                     const invoice = await createMonthlyInvoice({
                         ...customer._doc,

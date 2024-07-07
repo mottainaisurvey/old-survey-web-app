@@ -61,6 +61,9 @@ const findOrCreateCustomer = async (userInfo, formData) => {
     try {
         const response = await axios.get(url, { headers });
         if (response.data.contacts.length > 0) {
+            console.log("-------------------customer found-------------------")
+            console.log(customer.length)
+            console.log(response.data.contacts)
             return response.data.contacts[0];
         } else {
             return await createCustomer(userInfo, formData);
@@ -136,7 +139,6 @@ const createMonthlyInvoiceZoho = async (userInfo, items, formData) => {
         const headers = await getHeaders();
 
         const customer = await findOrCreateCustomer(userInfo, formData);
-        console.log(customer)
         const formatedItems = items.map((item) => {
             return {
                 "item_id": getItemId(item.name),
