@@ -52,16 +52,16 @@ export const createMonthlyBillCronJob = async () => {
                 try {
                     const invoice = await createMonthlyInvoice({
                         ...customer._doc,
-                        phone_number: customer.phone 
+                        phone_number: customer.phone
                     }, itemsPaystack, data[0].buildingId, splitCode);
 
                     const zohoInvoice = await createMonthlyInvoiceZoho(
                         { ...customer._doc },
                         itemsZohoBooks,
-                        data[0]
+                        { ...data[0], building_id: building }
                     )
-                    sendInvoiceEmailMonthly(data[0], customer, invoice, itemsZohoBooks, total);
-                    sendSmsMonthly(data[0], customer, invoice, itemsZohoBooks, total);
+                    sendInvoiceEmailMonthly({ ...data[0], building_id: building }, customer, invoice, itemsZohoBooks, total);
+                    sendSmsMonthly({ ...data[0], building_id: building }, customer, invoice, itemsZohoBooks, total);
                     // await MonthlyBillData.updateMany({ status: false, buildingId: building._id, splitCode }, { status: true, transcationId: invoice.id, quickbookInvoices: zohoInvoice.invoice.invoice_id });
                 } catch (err) {
                     console.error(err);
