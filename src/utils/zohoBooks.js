@@ -63,6 +63,7 @@ const findOrCreateCustomer = async (userInfo, formData) => {
         if (response.data.contacts.length > 0) {
             const contact = response.data.contacts.find((contact) => contact.contact_name === formData.building_id);
             if(contact){
+                console.log(contact, "contact found")
                 return contact;
             }else{
                 return await createCustomer(userInfo, formData);
