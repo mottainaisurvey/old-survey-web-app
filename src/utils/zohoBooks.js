@@ -112,7 +112,7 @@ const createInvoiceZohoBooks = async (userInfo, formData) => {
             {
                 "item_id": getItemId(formData.bin_type),
                 "rate": getPrice(formData),
-                "quantity": formData.quantity,
+                "quantity": formData.bin_qty_per_pickup,
                 "tax_id": "5300119000000086190"
             }
         ],
