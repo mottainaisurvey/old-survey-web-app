@@ -109,14 +109,14 @@ const updateCustomerEmailPhone = async (customerId, userInfo) => {
         contact_persons: [
             {
                 "email": userInfo.email,
-                "mobile": userInfo.phone_number,
-                "phone": userInfo.phone_number
+                "mobile": userInfo.phone_number
             }
         ]
     }
 
     try {
         const response = await axios.put(url, data, { headers });
+
         return response.data.contact;
     } catch (error) {
         console.log(error.response.data);
