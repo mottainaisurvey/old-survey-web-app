@@ -17,6 +17,8 @@ export const createPaymentLink = async (paymentLink) => {
 export const getPaymentLinks = async (id) => {
     try {
         return await PaymentsLinks.findById(id);
+
+    } catch (error) {
         throw error;
     }
 }
