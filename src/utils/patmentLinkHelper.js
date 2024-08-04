@@ -1,4 +1,4 @@
-import PaymentsLinks from "../Models/paymentsLinks";
+import PaymentsLinks from "../Models/paymentsLinks.js";
 
 
 export const createPaymentLink = async (paymentLink) => {
