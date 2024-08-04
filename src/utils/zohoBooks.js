@@ -62,7 +62,7 @@ const findOrCreateCustomer = async (userInfo, formData) => {
         const response = await axios.get(url, { headers });
         if (response.data.contacts.length > 0) {
             return response.data.contacts[0];
-        } else {  
+        } else {
             return await createCustomer(userInfo, formData);
         }
     } catch (error) {
@@ -100,6 +100,32 @@ const createCustomer = async (userInfo, formData) => {
     }
 }
 
+const updateCustomerEmailPhone = async (customerId, userInfo) => {
+    const url = `${baseUrl}/contacts/${customerId}`;
+    const headers = await getHeaders();
+
+    const data =
+    {
+        contact_persons: [
+            {
+                "email": userInfo.email,
+                "mobile": userInfo.phone_number,
+                "phone": userInfo.phone_number
+            }
+        ]
+    }
+
+    try {
+        const response = await axios.put(url, data, { headers });
+        return response.data.contact;
+    } catch (error) {
+        console.log(error.response.data);
+        console.log("customer updating error");
+
+        return error.response.data;
+    }
+}
+
 const createInvoiceZohoBooks = async (userInfo, formData) => {
     const url = `${baseUrl}/invoices`;
     const headers = await getHeaders();
@@ -118,6 +144,8 @@ const createInvoiceZohoBooks = async (userInfo, formData) => {
         ],
         "due_date": moment().add("days", 2).format("YYYY-MM-DD"),
     }
+
+    await updateCustomerEmailPhone(customer.contact_id, userInfo);
 
     try {
         const response = await axios.post(url, data, { headers });
@@ -144,6 +172,8 @@ const createMonthlyInvoiceZoho = async (userInfo, items, formData) => {
                 "tax_id": "5300119000000086190"
             }
         })
+        await updateCustomerEmailPhone(customer.contact_id, userInfo);
+
 
         const data = {
             "customer_id": customer.contact_id,
