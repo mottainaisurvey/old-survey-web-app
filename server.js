@@ -35,6 +35,20 @@ app.use("*", cors());
 
 //static files
 
+app.get("/payment/:PaymentId", async (req, res) => {
+    const id = req.params.PaymentId;
+    if(!id){
+        res.status(404).send("Not Found");
+    }
+    try{
+        const Link = await getPaymentLinks(id);
+        res.redirect(Link?.paymentLink);
+        
+    }catch(err){
+        res.status(404).send("Not Found");
+    }
+})
+
 app.use('/', router);
 
 /**
@@ -181,19 +195,7 @@ app.post("/paystack", async (req, res) => {
 
 
 
-app.get("/payment/:PaymentId", async (req, res) => {
-    const id = req.params.PaymentId;
-    if(!id){
-        res.status(404).send("Not Found");
-    }
-    try{
-        const Link = await getPaymentLinks(id);
-        res.redirect(Link?.paymentLink);
-        
-    }catch(err){
-        res.status(404).send("Not Found");
-    }
-})
+
 
 /**
  * This route is used to check the health of the server
