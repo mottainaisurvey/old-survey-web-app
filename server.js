@@ -14,6 +14,7 @@ import { createMonthlyBillCronJob, saveData } from "./src/utils/monthlyBilling.j
 import cron from "node-cron";
 import MonthlyBillData from "./src/Models/monthlyBillData.js";
 import CustomerData from "./src/Models/customerData.js";
+import { getPaymentLinks } from "./src/utils/patmentLinkHelper.js";
 
 const app = express();
 const __dirname = path.resolve();
@@ -176,6 +177,22 @@ app.post("/paystack", async (req, res) => {
         });
     }
     res.status(200).send("");
+})
+
+
+
+app.get("/payment/:PaymentId", async (req, res) => {
+    const id = req.params.PaymentId;
+    if(!id){
+        res.status(404).send("Not Found");
+    }
+    try{
+        const Link = await getPaymentLinks(id);
+        res.redirect(Link?.paymentLink);
+        
+    }catch(err){
+        res.status(404).send("Not Found");
+    }
 })
 
 /**

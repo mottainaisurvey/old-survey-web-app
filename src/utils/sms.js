@@ -4,6 +4,7 @@ import numberToText from "number-to-text";
 import 'number-to-text/converters/en-us.js'
 import { getCurrentMonthString } from "./date.js";
 import { getBinType } from "./invoice.ng.js";
+import { createPaymentLink } from "./patmentLinkHelper.js";
 
 const sendSmsToMobile = (mobile, message) => {
     const apiKey =
@@ -31,31 +32,36 @@ const sendSmsToMobile = (mobile, message) => {
         });
 };
 
-const sendInvoiceSMS = (formData, user, invoice) => {
+const sendInvoiceSMS = async(formData, user, invoice) => {
     let mobileNumber = formData.phone_number;
     if (mobileNumber.startsWith("0") && mobileNumber.length <= 11) {
         mobileNumber = `+234${mobileNumber.slice(1)}`
     }
+    const Link = `https://paystack.com/pay/${invoice.request_code}`;
+    const shortLink = await createPaymentLink(Link);
 
-    const message = `Hello ${user.fullName}! Thanks for your commitment! Recent pickups of ${numberToText.convertToText(formData.bin_qty_per_pickup)} ${getBinType(formData)} at building #${formData.building_id} are commendable. Total due: ${invoice.amount / 100}. Payment due by ${moment(invoice.due_date).format("YYYY-MM-DD")}. To pay: https://paystack.com/pay/${invoice.request_code} .Let's keep up the great work!`;
+    const message = `Hello ${user.fullName}! Thanks for your commitment! Recent pickups of ${numberToText.convertToText(formData.bin_qty_per_pickup)} ${getBinType(formData)} at building #${formData.building_id} are commendable. Total due: ${invoice.amount / 100}. Payment due by ${moment(invoice.due_date).format("YYYY-MM-DD")}. To pay: ${shortLink} .Let's keep up the great work!`;
     sendSmsToMobile(mobileNumber, message);
 };
 
 
-const sendSmsMonthly = (formData, user, invoice, items) => {
+const sendSmsMonthly = async(formData, user, invoice, items) => {
     const totalBins = items.reduce((acc, item) => acc + item.quantity, 0);
     const TypesOfBins = items.map(item => item.name).join(", ");
+    const Link = `https://paystack.com/pay/${invoice.request_code}`;
+    const shortLink = await createPaymentLink(Link);
     const message = `Hello ${user.fullName}! Thanks for your commitment! Recent pickups of ${numberToText.convertToText(totalBins)} ${TypesOfBins} at building #${formData.buildingId} are commendable.
     Total pickup: ${invoice.amount / 100} NGN. To be billed end of the ${moment().subtract(1, 'months').format("MMMM")}.
-    Please pay up your outstanding: https://paystack.com/pay/${invoice.request_code} . To serve you better.`;
+    Please pay up your outstanding: ${shortLink} . To serve you better.`;
     sendSmsToMobile(user.phone, message);
 }
 
 
 const sendSmsNotificationMonthly = (formData, user, unitprice) => {
+
     const message = `Hello ${user.fullName}! Thanks for your commitment! Recent pickups of ${numberToText.convertToText(formData.bin_qty_per_pickup)} ${getBinType(formData)} at building #${formData.building_id} are commendable. 
     Total due: ${formData.bin_qty_per_pickup * unitprice}.
-     we will be sending you an invoice at the end of the month.
+    we will be sending you an invoice at the end of the month.
     Let's keep up the great work!`;
     sendSmsToMobile(user.phone, message);
 
