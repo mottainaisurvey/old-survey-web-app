@@ -42,6 +42,7 @@ app.get("/payment/:PaymentId", async (req, res) => {
     }
     try{
         const Link = await getPaymentLinks(id);
+        console.log(Link)
         res.redirect(Link?.paymentLink);
         
     }catch(err){
