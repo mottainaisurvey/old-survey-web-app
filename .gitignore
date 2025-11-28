@@ -1,1 +1,15 @@
 /node_modules
+# Environment variables (contains secrets)
+.env
+.env.backup.*
+*.backup.*
+
+# PM2 runtime files
+.pm2/
+
+# Backup files
+server.js.backup*
+*.backup
+
+# Uploads
+uploads/

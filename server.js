@@ -1,20 +1,34 @@
+// CRITICAL: Set Zoho credentials BEFORE any imports
+// This ensures all modules see the correct values
+process.env.ZOHO_CLIENT_ID = '1000.777ALMBZC841BBH2OUYJ9HU4J66VVK';
+process.env.ZOHO_CLIENT_SECRET = '7ec783f8c19aff7e75e860d5baf233dcca846afe13';
+process.env.ZOHO_REDIRECT_URI = 'https://upwork.kowope.xyz/oauth';
+
 import express from "express";
+import dotenv from 'dotenv';
+dotenv.config({ override: true });
+
 import bodyParser from "body-parser";
 import cors from "cors";
 import { createInvoice, getBinType, getPrice } from "./src/utils/invoice.ng.js";
 import { sendInvoiceSMS, sendSmsNotificationMonthly } from "./src/utils/sms.js";
 import { sendInvoiceEmail, sendNotificationMonthly } from "./src/utils/email.js";
 import { createInvoiceZohoBooks, payInvoiceAmount } from "./src/utils/zohoBooks.js";
+import { createZohoInvoiceWithRetry } from "./src/utils/zohoRetryHelper.js";
 import { exec } from "child_process";
 import router from "./src/Routes/V1/route.js";
 import mongoose from "mongoose";
 import path from "path";
+import fs from "fs";
 import User from "./src/Models/user.js";
 import { createMonthlyBillCronJob, saveData } from "./src/utils/monthlyBilling.js";
 import cron from "node-cron";
 import MonthlyBillData from "./src/Models/monthlyBillData.js";
 import CustomerData from "./src/Models/customerData.js";
+import FormSubmission from "./src/Models/formSubmission.js";
 import { getPaymentLinks } from "./src/utils/patmentLinkHelper.js";
+import multer from "multer";
+import { uploadToS3, saveLocally } from "./src/helpers/s3Upload.js";
 
 const app = express();
 const __dirname = path.resolve();
@@ -30,10 +44,112 @@ app.use((req, res, next) => {
     next();
 });
 
-app.use(bodyParser.json());
-app.use("*", cors());
+// Debug middleware for /survey endpoint
+app.use((req, res, next) => {
+    if (req.path === "/survey" && req.method === "POST") {
+        console.log("\n🔍 DEBUG: POST /survey hit middleware BEFORE bodyParser");
+        console.log("Path:", req.path);
+        console.log("Method:", req.method);
+    }
+    next();
+});
 
+app.use(bodyParser.json());
+
+// Debug middleware AFTER bodyParser
+app.use((req, res, next) => {
+    if (req.path === "/survey" && req.method === "POST") {
+        console.log("\n🔍 DEBUG: POST /survey hit middleware AFTER bodyParser");
+        console.log("Body keys:", req.body ? Object.keys(req.body) : "NO BODY");
+    }
+    next();
+});
+app.use("*", cors({
+  origin: "*",
+  methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With"],
+  credentials: true
+}));
+
+
+// Serve static files from public directory
+app.use(express.static("public"));
 //static files
+
+
+// ============================================================================
+// PHOTO UPLOAD CONFIGURATION
+// ============================================================================
+
+// Configure multer for temporary file storage
+const storage = multer.diskStorage({
+    destination: function (req, file, cb) {
+        cb(null, '/tmp/uploads/') // Temporary storage
+    },
+    filename: function (req, file, cb) {
+        const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
+        cb(null, file.fieldname + '-' + uniqueSuffix + path.extname(file.originalname));
+    }
+});
+
+const upload = multer({
+    storage: storage,
+    limits: {
+        fileSize: 10 * 1024 * 1024 // 10MB max file size
+    },
+    fileFilter: function (req, file, cb) {
+        // Accept images only
+        if (!file.mimetype.startsWith('image/')) {
+            return cb(new Error('Only image files are allowed!'), false);
+        }
+        cb(null, true);
+    }
+});
+
+// Create /tmp/uploads directory if it doesn't exist
+if (!fs.existsSync('/tmp/uploads')) {
+    fs.mkdirSync('/tmp/uploads', { recursive: true });
+}
+
+// ============================================================================
+// HELPER FUNCTION: Parse date from "MMM dd, yyyy" format
+// ============================================================================
+function parseMobileAppDate(dateString) {
+    if (!dateString) return new Date();
+    
+    try {
+        // Try parsing as ISO 8601 first
+        const isoDate = new Date(dateString);
+        if (!isNaN(isoDate.getTime())) {
+            return isoDate;
+        }
+        
+        // Parse "MMM dd, yyyy" format (e.g., "Nov 24, 2025")
+        const months = {
+            'jan': 0, 'feb': 1, 'mar': 2, 'apr': 3, 'may': 4, 'jun': 5,
+            'jul': 6, 'aug': 7, 'sep': 8, 'oct': 9, 'nov': 10, 'dec': 11
+        };
+        
+        const parts = dateString.trim().split(/[\s,]+/);
+        if (parts.length >= 3) {
+            const month = months[parts[0].toLowerCase().substring(0, 3)];
+            const day = parseInt(parts[1]);
+            const year = parseInt(parts[2]);
+            
+            if (month !== undefined && !isNaN(day) && !isNaN(year)) {
+                return new Date(year, month, day);
+            }
+        }
+        
+        // Fallback to current date
+        console.warn(`[Date Parse] Failed to parse date: ${dateString}, using current date`);
+        return new Date();
+    } catch (error) {
+        console.error(`[Date Parse] Error parsing date: ${error.message}`);
+        return new Date();
+    }
+}
+
 
 app.get("/payment/:PaymentId", async (req, res) => {
     const id = req.params.PaymentId;
@@ -50,13 +166,11 @@ app.get("/payment/:PaymentId", async (req, res) => {
     }
 })
 
-app.use('/', router);
-
 /**
  * cron jobs to send monthly bills
  */
 // createMonthlyBillCronJob();
-// createMonthlyBillCronJob();
+ createMonthlyBillCronJob();
 
 cron.schedule("0 0 1 * *", async () => {
     createMonthlyBillCronJob();
@@ -68,24 +182,106 @@ cron.schedule("0 0 1 * *", async () => {
  * It is used to check if the server is willing to accept the request
  */
 app.options("/survey", (req, res) => {
-    headers = {
+   const headers = {
         "Access-Control-Allow-Origin": "https://survey123.arcgis.com",
         "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
         "Access-Control-Allow-Headers": "Content-Type",
         "Access-Control-Max-Age": "3600",
     };
     res.set(headers);
-    res.send("").status(200);
+    res.status(200).send("");
 });
 
+/**
+ * FALLBACK: Mobile app POST /survey without split codes
+ */
+app.post("/survey", async (req, res) => {
+    console.log("\n========== FALLBACK /survey HIT ==========");
+    console.log("Time:", new Date().toISOString());
+    
+    const data = req.body;
+    if (!data?.feature?.attributes) {
+        return res.status(400).json({ success: false, error: "Invalid body" });
+    }
+    
+    const formData = data.feature.attributes;
+    console.log("Building:", formData.building_id, "Type:", formData.customer_type);
+    
+    const splitCode = formData.customer_type === "residential" ? "PAYT-RESIDENTIAL" : "PAYT-COMMERCIAL";
+    const userInfo = {
+        fullName: formData.full_name,
+        email: formData?.field_50?.toLowerCase().trim() || "billing@mottainai.africa",
+        phone_number: formData.phone_number,
+    };
+    
+    // Create Zoho invoice with retry logic and failure tracking
+    const quickbookInvoice = await createZohoInvoiceWithRetry(userInfo, formData, { 
+        splitCode,
+        paystackInvoiceId: null // Will be set after Paystack invoice creation
+    });
+    
+    let invoice;
+    
+    const customer = await CustomerData.findOneAndUpdate(
+        { buildingId: formData.building_id },
+        { fullName: userInfo.fullName, email: userInfo.email, phone: userInfo.phone_number, buildingId: formData.building_id },
+        { upsert: true, new: true }
+    );
+    
+    try { invoice = await createInvoice(userInfo, formData, splitCode); } catch (e) {}
+    
+    let savedRecord;
+    try {
+        savedRecord = await saveData({
+            userId: customer?._id || "66212f85df2188147c7a81d7",
+            splitCode, amount: getPrice(formData), quantity: formData.bin_qty_per_pickup * 1,
+            nameBin: getBinType(formData), buildingId: formData.building_id,
+            quickbookInvoices: quickbookInvoice?.invoice?.invoice_id,
+            transcationId: invoice?.id, isMonthly: false,
+        });
+        console.log("✅ Saved:", savedRecord?._id);
+    } catch (err) {
+        console.error("❌ Save failed:", err.message);
+        return res.status(500).json({ success: false, error: err.message });
+    }
+    
+    try { if (invoice) { sendInvoiceEmail(formData, userInfo, invoice); sendInvoiceSMS(formData, userInfo, invoice); } } catch (e) {}
+    
+    try {
+        await FormSubmission.create({
+            formId: formData.objectid || formData.globalid || "unknown",
+            supervisorId: formData.supervisor_id || formData.field_worker_id || "unknown",
+            firstPhoto: formData.photo_before || formData.first_photo || "",
+            customerType: formData.customer_type || "unknown",
+            binType: getBinType(formData), wheelieBinType: formData.wheelie_bin_type || "",
+            wheeliePriceCustom: formData.wheelie_price_custom || "",
+            binQuantity: formData.bin_qty_per_pickup || 0,
+            buildingId: formData.building_id || "unknown",
+            pickUpDate: formData.pickup_date || new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+            secondPhoto: formData.photo_after || formData.second_photo || "",
+            incidentReport: formData.incident_report || "",
+            userId: customer?._id || "66212f85df2188147c7a81d7",
+        });
+        console.log("✅ FormSubmission saved");
+    } catch (e) {}
+    
+    console.log("========== DONE ==========\n");
+    res.json({ success: true, message: "Pickup submitted", data: { recordId: savedRecord?._id, buildingId: formData.building_id } });
+});
 /**
  * This is the main route for the survey
  * It receives the survey data and creates an invoice
  */
 
 app.post("/survey/:splitCodeResidential/:splitCodeCommercial", async (req, res) => {
+    console.log("\n========== SURVEY ENDPOINT HIT ==========");
+    console.log("Timestamp:", new Date().toISOString());
+    console.log("Building ID:", req.body?.feature?.attributes?.building_id);
+    console.log("=== SURVEY ENDPOINT HIT ===");
+    console.log("Request body keys:", Object.keys(req.body));
     const data = req.body;
     const formData = data.feature.attributes;
+    console.log("Form data keys:", Object.keys(formData));
     const splitCodeResidential = req.params.splitCodeResidential;
     const splitCodeCommercial = req.params.splitCodeCommercial;
     let splitCode = '';
@@ -100,7 +296,14 @@ app.post("/survey/:splitCodeResidential/:splitCodeCommercial", async (req, res) 
         email: formData?.field_50.toLowerCase().trim() || "billing@mottainai.africa",
         phone_number: formData.phone_number,
     };
-    const quickbookInvoice = await createInvoiceZohoBooks(userInfo, formData);
+    
+    // Create Zoho invoice with retry logic and failure tracking
+    const quickbookInvoice = await createZohoInvoiceWithRetry(userInfo, formData, { 
+        splitCode,
+        paystackInvoiceId: null // Will be updated after Paystack invoice creation
+    });
+    
+    let invoice = null;
 
     const customer = await CustomerData.findOneAndUpdate({ buildingId: formData.building_id }, {
         fullName: userInfo.fullName,
@@ -109,24 +312,91 @@ app.post("/survey/:splitCodeResidential/:splitCodeCommercial", async (req, res) 
         buildingId: formData.building_id,
     }, { upsert: true, new: true });
 
-    const invoice = await createInvoice(userInfo, formData, splitCode);
+    // Try to create Paystack invoice (don't let it crash the whole request)
+    try {
+        invoice = await createInvoice(userInfo, formData, splitCode);
+    } catch (err) {
+        console.error("Paystack invoice creation failed (continuing anyway):", err.message);
+    }
 
-    saveData({
-        userId: customer?._id || "66212f85df2188147c7a81d7",//admin id
-        splitCode: splitCode,
-        amount: getPrice(formData),
-        quantity: formData.bin_qty_per_pickup * 1,
-        nameBin: getBinType(formData),
-        buildingId: formData.building_id,
-        quickbookInvoices: quickbookInvoice.invoice.invoice_id,
-        transcationId: invoice.id,
-        isMonthly: false,
+
+    // **FIXED: Proper async/await and error handling**
+    let savedRecord = null;
+    try {
+        savedRecord = await saveData({
+            userId: customer?._id || "66212f85df2188147c7a81d7",
+            splitCode: splitCode,
+            amount: getPrice(formData),
+            quantity: formData.bin_qty_per_pickup * 1,
+            nameBin: getBinType(formData),
+            buildingId: formData.building_id,
+            quickbookInvoices: quickbookInvoice?.invoice?.invoice_id,
+            transcationId: invoice?.id,
+            isMonthly: false,
+        });
+        console.log("✅ MonthlyBillData saved successfully!");
+        console.log("Record ID:", savedRecord?._id);
+        console.log("Building ID:", savedRecord?.buildingId);
+        console.log("Amount:", savedRecord?.amount);
+    } catch (err) {
+        console.error("❌ ERROR SAVING MonthlyBillData!");
+        console.error("Error message:", err.message);
+        console.error("Error stack:", err.stack);
+        return res.status(500).json({
+            success: false,
+            error: "Failed to save pickup data",
+            message: err.message,
+            timestamp: new Date().toISOString()
+        });
+    }
+
+    // Try to send notifications (don't let them crash the request)
+    try {
+        if (invoice) {
+            sendInvoiceEmail(formData, userInfo, invoice);
+            sendInvoiceSMS(formData, userInfo, invoice);
+        }
+    } catch (err) {
+        console.error("Email/SMS sending failed (continuing anyway):", err.message);
+    }
+
+    // Save pickup record to formsubmissions collection
+    console.log("Attempting to save pickup record...");
+    try {
+        const pickupData = {
+            formId: formData.objectid || formData.globalid || "unknown",
+            supervisorId: formData.supervisor_id || formData.field_worker_id || "unknown",
+            firstPhoto: formData.photo_before || formData.first_photo || "",
+            customerType: formData.customer_type || "unknown",
+            binType: getBinType(formData),
+            wheelieBinType: formData.wheelie_bin_type || "",
+            wheeliePriceCustom: formData.wheelie_price_custom || "",
+            binQuantity: formData.bin_qty_per_pickup || 0,
+            buildingId: formData.building_id || "unknown",
+            pickUpDate: formData.pickup_date || new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+            secondPhoto: formData.photo_after || formData.second_photo || "",
+            incidentReport: formData.incident_report || "",
+            userId: customer?._id || "66212f85df2188147c7a81d7",
+        };
+        console.log("Pickup data to save:", JSON.stringify(pickupData, null, 2));
+        await FormSubmission.create(pickupData);
+
+        console.log("✅ Pickup record saved to database");
+    } catch (err) {
+        console.error("❌ Error saving pickup record:", err);
+    }
+
+    // **FIXED: Return success confirmation with details**
+    res.status(200).json({
+        success: true,
+        message: "Pickup submitted successfully",
+        data: {
+            recordId: savedRecord?._id,
+            buildingId: formData.building_id,
+            timestamp: new Date().toISOString()
+        }
     });
 
-    sendInvoiceEmail(formData, userInfo, invoice);
-    sendInvoiceSMS(formData, userInfo, invoice);
-
-    res.status(200).send("");
 
 });
 
@@ -173,6 +443,33 @@ app.post("/survey/monthly/:splitCodeResidential/:splitCodeCommercial", async (re
 
     sendSmsNotificationMonthly(formData, userInfo, getPrice(formData));
     sendNotificationMonthly(formData, userInfo, getPrice(formData));
+
+    // Save pickup record to formsubmissions collection
+    console.log("Attempting to save pickup record...");
+    try {
+        const pickupData = {
+            formId: formData.objectid || formData.globalid || "unknown",
+            supervisorId: formData.supervisor_id || formData.field_worker_id || "unknown",
+            firstPhoto: formData.photo_before || formData.first_photo || "",
+            customerType: formData.customer_type || "unknown",
+            binType: getBinType(formData),
+            wheelieBinType: formData.wheelie_bin_type || "",
+            wheeliePriceCustom: formData.wheelie_price_custom || "",
+            binQuantity: formData.bin_qty_per_pickup || 0,
+            buildingId: formData.building_id || "unknown",
+            pickUpDate: formData.pickup_date || new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+            secondPhoto: formData.photo_after || formData.second_photo || "",
+            incidentReport: formData.incident_report || "",
+            userId: customer?._id || "66212f85df2188147c7a81d7",
+        };
+        console.log("Pickup data to save:", JSON.stringify(pickupData, null, 2));
+        await FormSubmission.create(pickupData);
+
+        console.log("✅ Monthly pickup record saved to database");
+    } catch (err) {
+        console.error("❌ Error saving monthly pickup record:", err);
+    }
+
     res.status(200).send("");
 
 });
@@ -219,8 +516,736 @@ app.post("/deploy", (req, res) => {
 });
 
 
-
-app.listen(3000, function () {
-    console.log("server running on PORT 3000");
+// API endpoint to get customers for a building with R1/B1 labels
+app.get('/api/v1/buildings/:buildingId/customers', async (req, res) => {
+    try {
+        const { buildingId } = req.params;
+        
+        // Find all customers for this building
+        const customers = await CustomerData.find({ buildingId }).sort({ createdAt: 1 });
+        
+        if (customers.length === 0) {
+            return res.json({
+                success: true,
+                buildingId,
+                hasCustomers: false,
+                customerCount: 0,
+                customers: []
+            });
+        }
+        
+        // Generate R1/B1 labels based on customer type and order
+        let residentialCount = 0;
+        let businessCount = 0;
+        
+        const customersWithLabels = customers.map((customer) => {
+            // Determine customer type from email domain or default to residential
+            const isBusinessEmail = customer.email && (
+                customer.email.includes('@company.') || 
+                customer.email.includes('@business.') ||
+                customer.email.includes('@corp.')
+            );
+            
+            const customerType = isBusinessEmail ? 'B' : 'R';
+            
+            // Increment counter for this type
+            let label;
+            if (customerType === 'R') {
+                residentialCount++;
+                label = 'R' + residentialCount;
+            } else {
+                businessCount++;
+                label = 'B' + businessCount;
+            }
+            
+            return {
+                _id: customer._id,
+                fullName: customer.fullName,
+                email: customer.email,
+                phone: customer.phone,
+                buildingId: customer.buildingId,
+                customerLabel: label,
+                customerType: customerType === 'R' ? 'Residential' : 'Business',
+                createdAt: customer.createdAt
+            };
+        });
+        
+        res.json({
+            success: true,
+            buildingId,
+            hasCustomers: true,
+            customerCount: customers.length,
+            customers: customersWithLabels,
+            labels: customersWithLabels.map(c => c.customerLabel).join(', ')
+        });
+        
+    } catch (error) {
+        console.error('Error fetching building customers:', error);
+        res.status(500).json({
+            success: false,
+            error: 'Failed to fetch building customers',
+            message: error.message
+        });
+    }
 });
 
+// API endpoint to check if building has customers (for duplicate detection)
+app.get('/api/v1/buildings/:buildingId/check', async (req, res) => {
+    try {
+        const { buildingId } = req.params;
+        
+        const customerCount = await CustomerData.countDocuments({ buildingId });
+        const hasCustomers = customerCount > 0;
+        
+        if (hasCustomers) {
+            const customers = await CustomerData.find({ buildingId }).select('fullName email').sort({ createdAt: 1 });
+            
+            // Generate labels for existing customers
+            let rCount = 0;
+            let bCount = 0;
+            const existingCustomers = customers.map((c) => {
+                const isBusinessEmail = c.email && (
+                    c.email.includes('@company.') || 
+                    c.email.includes('@business.') ||
+                    c.email.includes('@corp.')
+                );
+                const type = isBusinessEmail ? 'B' : 'R';
+                let label;
+                if (type === 'R') {
+                    rCount++;
+                    label = 'R' + rCount;
+                } else {
+                    bCount++;
+                    label = 'B' + bCount;
+                }
+                return {
+                    name: c.fullName,
+                    email: c.email,
+                    label: label
+                };
+            });
+            
+            return res.json({
+                success: true,
+                buildingId,
+                hasCustomers: true,
+                customerCount,
+                message: 'This building already has ' + customerCount + ' customer(s). Are you creating a new customer account?',
+                existingCustomers: existingCustomers
+            });
+        }
+        
+        res.json({
+            success: true,
+            buildingId,
+            hasCustomers: false,
+            customerCount: 0,
+            message: 'No existing customers for this building'
+        });
+        
+    } catch (error) {
+        console.error('Error checking building:', error);
+        res.status(500).json({
+            success: false,
+            error: 'Failed to check building',
+            message: error.message
+        });
+    }
+});
+
+
+app.use(router);
+
+// ============================================================================
+// ZOHO OAUTH ENDPOINTS
+// ============================================================================
+
+app.get("/zoho/authorize", (req, res) => {
+    const ZOHO_CLIENT_ID = process.env.ZOHO_CLIENT_ID;
+    const ZOHO_REDIRECT_URI = process.env.ZOHO_REDIRECT_URI;
+    
+    if (!ZOHO_CLIENT_ID || !ZOHO_REDIRECT_URI) {
+        return res.status(500).json({
+            success: false,
+            error: "Zoho OAuth credentials not configured"
+        });
+    }
+    
+    const authUrl = `https://accounts.zoho.com/oauth/v2/auth?` +
+        `scope=ZohoBooks.fullaccess.all&` +
+        `client_id=${ZOHO_CLIENT_ID}&` +
+        `response_type=code&` +
+        `redirect_uri=${encodeURIComponent(ZOHO_REDIRECT_URI)}&` +
+        `access_type=offline&` +
+        `prompt=consent`;
+    
+    console.log("🔐 Redirecting to Zoho OAuth authorization...");
+    res.redirect(authUrl);
+});
+
+app.get("/zoho/callback", async (req, res) => {
+    const { code, error } = req.query;
+    
+    if (error) {
+        console.error("❌ Zoho OAuth error:", error);
+        return res.status(400).send(`<html><body style="font-family: Arial; padding: 50px; text-align: center;"><h1 style="color: red;">❌ Authorization Failed</h1><p>Error: ${error}</p><p><a href="/zoho/authorize">Try again</a></p></body></html>`);
+    }
+    
+    if (!code) {
+        return res.status(400).send(`<html><body style="font-family: Arial; padding: 50px; text-align: center;"><h1 style="color: red;">❌ Missing Authorization Code</h1><p><a href="/zoho/authorize">Start authorization</a></p></body></html>`);
+    }
+    
+    try {
+        console.log("🔐 Exchanging authorization code for tokens...");
+        
+        const ZOHO_CLIENT_ID = process.env.ZOHO_CLIENT_ID;
+        const ZOHO_CLIENT_SECRET = process.env.ZOHO_CLIENT_SECRET;
+        const ZOHO_REDIRECT_URI = process.env.ZOHO_REDIRECT_URI;
+        
+        const tokenUrl = `https://accounts.zoho.com/oauth/v2/token`;
+        const params = new URLSearchParams({
+            grant_type: 'authorization_code',
+            client_id: ZOHO_CLIENT_ID,
+            client_secret: ZOHO_CLIENT_SECRET,
+            redirect_uri: ZOHO_REDIRECT_URI,
+            code: code
+        });
+        
+        const response = await axios.post(tokenUrl, params, {
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
+        });
+        
+        const tokenData = {
+            access_token: response.data.access_token,
+            refresh_token: response.data.refresh_token,
+            expires_in: response.data.expires_in || 3600,
+            token_type: response.data.token_type || 'Bearer',
+            createdAt: new Date()
+        };
+        
+        await ZohoToken.create(tokenData);
+        
+        console.log("✅ Zoho tokens saved successfully!");
+        
+        res.send(`<html><body style="font-family: Arial; padding: 50px; text-align: center;"><h1 style="color: green;">✅ Authorization Successful!</h1><p>Zoho Books integration is now active.</p><p>Access token expires in: <strong>${tokenData.expires_in} seconds</strong></p><p><a href="/zoho/status">Check Zoho Status</a></p></body></html>`);
+    } catch (error) {
+        console.error("❌ Failed to exchange authorization code:", error.response?.data || error.message);
+        res.status(500).send(`<html><body style="font-family: Arial; padding: 50px; text-align: center;"><h1 style="color: red;">❌ Token Exchange Failed</h1><p>Error: ${error.response?.data?.error || error.message}</p><p><a href="/zoho/authorize">Try again</a></p></body></html>`);
+    }
+});
+
+app.get("/zoho/status", async (req, res) => {
+    try {
+        const tokenRecord = await ZohoToken.findOne().sort({ createdAt: -1 });
+        
+        if (!tokenRecord) {
+            return res.send(`<html><body style="font-family: Arial; padding: 50px; text-align: center;"><h1 style="color: red;">❌ Not Authorized</h1><p>No Zoho tokens found in database.</p><p><a href="/zoho/authorize" style="background: #4F46E5; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px;">Authorize Now</a></p></body></html>`);
+        }
+        
+        const expiresAt = new Date(tokenRecord.createdAt.getTime() + (tokenRecord.expires_in - 300) * 1000);
+        const now = new Date();
+        const isExpired = now >= expiresAt;
+        const timeRemaining = Math.max(0, Math.floor((expiresAt - now) / 1000));
+        
+        res.send(`<html><body style="font-family: Arial; padding: 50px;"><h1 style="color: ${isExpired ? 'orange' : 'green'};">${isExpired ? '⚠️ Token Expired' : '✅ Active'}</h1><table style="margin: 20px 0; border-collapse: collapse;"><tr><td style="padding: 10px; border: 1px solid #ddd;"><strong>Token Created:</strong></td><td style="padding: 10px; border: 1px solid #ddd;">${tokenRecord.createdAt.toISOString()}</td></tr><tr><td style="padding: 10px; border: 1px solid #ddd;"><strong>Expires In:</strong></td><td style="padding: 10px; border: 1px solid #ddd;">${tokenRecord.expires_in} seconds</td></tr><tr><td style="padding: 10px; border: 1px solid #ddd;"><strong>Time Remaining:</strong></td><td style="padding: 10px; border: 1px solid #ddd;">${timeRemaining} seconds</td></tr><tr><td style="padding: 10px; border: 1px solid #ddd;"><strong>Status:</strong></td><td style="padding: 10px; border: 1px solid #ddd;">${isExpired ? 'Will refresh on next API call' : 'Active'}</td></tr></table>${isExpired ? '<p style="color: orange;">⚠️ Token will be automatically refreshed on the next API call.</p>' : ''}<p><a href="/zoho/authorize">Re-authorize</a></p></body></html>`);
+    } catch (error) {
+        console.error("Error checking Zoho status:", error);
+        res.status(500).json({ success: false, error: error.message });
+    }
+});
+
+// ============================================================================
+// MOBILE APP V3.0.0 ENDPOINT
+// ============================================================================
+
+// ============================================================================
+// FORMS SUBMIT ENDPOINT (Replace the existing endpoint)
+// ============================================================================
+app.post("/forms/submit", upload.fields([
+    { name: 'firstPhoto', maxCount: 1 },
+    { name: 'secondPhoto', maxCount: 1 }
+]), async (req, res) => {
+    try {
+        console.log("\n========== /forms/submit START ==========");
+        console.log("Request body:", req.body);
+        console.log("Files:", req.files);
+        
+        const formData = req.body;
+        
+        // Validate required fields
+        if (!formData.customerName || !formData.binType || !formData.buildingId) {
+            return res.status(400).json({
+                success: false,
+                error: "Missing required fields: customerName, binType, buildingId"
+            });
+        }
+        
+        const binType = formData.binType;
+        const binQuantity = parseInt(formData.binQuantity) || 1;
+        const customerType = formData.customerType || "PAYT - Residential";
+        const socioClass = formData.socioClass || "medium";
+        
+        // Calculate amount based on pricing logic
+        let pricePerBin = 2000; // Default: Medium Residential
+        
+        // RESIDENTIAL PRICING (based on socio-economic class)
+        if (customerType.toLowerCase().includes("residential") || customerType.toLowerCase().includes("payt")) {
+            if (socioClass.toLowerCase().includes("low")) {
+                pricePerBin = 1000;  // Low Residential
+            } else if (socioClass.toLowerCase().includes("medium") || socioClass.toLowerCase().includes("mid")) {
+                pricePerBin = 2000;  // Medium Residential
+            } else if (socioClass.toLowerCase().includes("high")) {
+                pricePerBin = 3000;  // High Residential
+            }
+        }
+        // COMMERCIAL PRICING (based on bin type)
+        else if (customerType.toLowerCase().includes("commercial") || customerType.toLowerCase().includes("business")) {
+            const bin = binType.toUpperCase();
+            if (bin.includes("240") && bin.includes("WHEELIE")) {
+                pricePerBin = 6000;  // 240 LITRE WHEELIE BIN
+            } else if (bin.includes("1100") || bin.includes("MAMMOTH")) {
+                pricePerBin = 35000;  // 1100 LITRE MAMMOTH
+            } else if (bin.includes("6") && bin.includes("CBM")) {
+                pricePerBin = 100000;  // 6 CBM SKIP BIN
+            } else if (bin.includes("10") && bin.includes("CBM")) {
+                pricePerBin = 150000;  // 10 CBM SKIP BIN
+            } else if (bin.includes("27") && bin.includes("DINO")) {
+                pricePerBin = 270000;  // 27 CBM DINO BIN
+            } else if (bin.includes("COMPACTOR") || (bin.includes("7") && bin.includes("11"))) {
+                pricePerBin = 380000;  // 7-11 TONNE COMPACTOR
+            } else {
+                pricePerBin = 6000;  // Default commercial (wheelie bin)
+            }
+        }
+        
+        const totalAmount = pricePerBin * binQuantity;
+        
+        console.log("Pricing:", {
+            customerType,
+            socioClass,
+            binType,
+            binQuantity,
+            pricePerBin,
+            totalAmount
+        });
+        
+        // Parse pickup date from "MMM dd, yyyy" format
+        const pickupDate = parseMobileAppDate(formData.pickUpDate);
+        console.log("Pickup date:", pickupDate.toISOString());
+        
+        // Handle photo uploads
+        let firstPhotoUrl = null;
+        let secondPhotoUrl = null;
+        
+        if (req.files) {
+            try {
+                // Upload first photo
+                if (req.files.firstPhoto && req.files.firstPhoto[0]) {
+                    const file = req.files.firstPhoto[0];
+                    try {
+                        firstPhotoUrl = await uploadToS3(file, 'pickups');
+                        console.log("✅ First photo uploaded to S3:", firstPhotoUrl);
+                    } catch (s3Error) {
+                        console.warn("⚠️ S3 upload failed, saving locally:", s3Error.message);
+                        firstPhotoUrl = saveLocally(file, 'uploads/pickups');
+                    }
+                }
+                
+                // Upload second photo
+                if (req.files.secondPhoto && req.files.secondPhoto[0]) {
+                    const file = req.files.secondPhoto[0];
+                    try {
+                        secondPhotoUrl = await uploadToS3(file, 'pickups');
+                        console.log("✅ Second photo uploaded to S3:", secondPhotoUrl);
+                    } catch (s3Error) {
+                        console.warn("⚠️ S3 upload failed, saving locally:", s3Error.message);
+                        secondPhotoUrl = saveLocally(file, 'uploads/pickups');
+                    }
+                }
+            } catch (uploadError) {
+                console.error("❌ Photo upload error:", uploadError.message);
+                // Continue without photos
+            }
+        }
+        
+        // Create or update customer record
+        const customer = await CustomerData.findOneAndUpdate(
+            { buildingId: formData.buildingId },
+            {
+                fullName: formData.customerName,
+                email: formData.customerEmail || "billing@mottainai.africa",
+                phone: formData.customerPhone || "",
+                buildingId: formData.buildingId,
+                address: formData.customerAddress || "",
+                customerType: customerType
+            },
+            { upsert: true, new: true }
+        );
+        
+        console.log("✅ Customer saved:", customer._id);
+        
+        // Sync to Zoho Books
+        const isCommercial = customerType.toLowerCase().includes("business") || customerType.toLowerCase().includes("commercial");
+        const splitCode = isCommercial ? "PAYT-COMMERCIAL" : "PAYT-RESIDENTIAL";
+        
+        let zohoInvoice = null;
+        let zohoSyncStatus = 'pending';
+        let zohoSyncError = null;
+        
+        try {
+            const userInfo = {
+                fullName: formData.customerName,
+                email: formData.customerEmail || "billing@mottainai.africa",
+                phone_number: formData.customerPhone || ""
+            };
+            
+            const zohoFormData = {
+                building_id: formData.buildingId,
+                customer_type: isCommercial ? "commercial" : "residential",
+                bin_type: binType,
+                bin_qty_per_pickup: binQuantity,
+                full_name: formData.customerName,
+                phone_number: formData.customerPhone || "",
+                field_50: formData.customerEmail || "billing@mottainai.africa",
+                pickup_date: formData.pickUpDate
+            };
+            
+            zohoInvoice = await createZohoInvoiceWithRetry(userInfo, zohoFormData, {
+                splitCode,
+                paystackInvoiceId: null
+            });
+            
+            if (zohoInvoice?.invoice?.invoice_id) {
+                console.log("✅ Zoho invoice created:", zohoInvoice.invoice.invoice_id);
+                zohoSyncStatus = 'success';
+            }
+        } catch (error) {
+            console.error("❌ Zoho invoice creation failed:", error.message);
+            zohoSyncStatus = 'failed';
+            zohoSyncError = error.message;
+        }
+        
+        // Save to MonthlyBillData
+        let savedRecord;
+        try {
+            savedRecord = await saveData({
+                userId: customer._id,
+                splitCode: splitCode,
+                amount: totalAmount,
+                quantity: binQuantity,
+                nameBin: binType,
+                buildingId: formData.buildingId,
+                quickbookInvoices: zohoInvoice?.invoice?.invoice_id || null,
+                transcationId: null,
+                isMonthly: false,
+                pickupDate: pickupDate
+            });
+            console.log("✅ Monthly billing record saved:", savedRecord._id);
+        } catch (err) {
+            console.error("❌ Failed to save monthly billing record:", err.message);
+            throw new Error("Failed to save billing record: " + err.message);
+        }
+        
+        // Save to FormSubmission
+        try {
+            await FormSubmission.create({
+                formId: formData.buildingId + "-" + Date.now(),
+                supervisorId: formData.userId || "unknown",
+                // Photo paths (backward compatibility)
+                firstPhoto: formData.firstPhoto || "",
+                secondPhoto: formData.secondPhoto || "",
+                // Photo URLs (new)
+                firstPhotoUrl: firstPhotoUrl,
+                secondPhotoUrl: secondPhotoUrl,
+                // Customer information
+                customerName: formData.customerName,
+                customerEmail: formData.customerEmail || "",
+                customerPhone: formData.customerPhone || "",
+                customerAddress: formData.customerAddress || "",
+                customerType: customerType,
+                socioClass: socioClass,
+                // Company information (for commercial)
+                companyId: formData.companyId || "",
+                companyName: formData.companyName || "",
+                // Bin information
+                binType: binType,
+                wheelieBinType: formData.wheelieBinType || "",
+                wheeliePriceCustom: "",
+                binQuantity: binQuantity,
+                // Location
+                buildingId: formData.buildingId,
+                latitude: parseFloat(formData.latitude) || 0,
+                longitude: parseFloat(formData.longitude) || 0,
+                // Pickup details
+                pickUpDate: pickupDate,
+                amount: totalAmount,
+                incidentReport: formData.incidentReport || "",
+                // User
+                userId: customer._id,
+                // Zoho integration
+                zohoInvoiceId: zohoInvoice?.invoice?.invoice_id || null,
+                zohoSyncStatus: zohoSyncStatus,
+                zohoSyncError: zohoSyncError,
+                // Timestamps
+                createdAt: new Date(formData.createdAt || Date.now())
+            });
+            console.log("✅ FormSubmission saved");
+        } catch (e) {
+            console.error("❌ Failed to save form submission:", e.message);
+        }
+        
+        console.log("========== /forms/submit COMPLETE ==========\n");
+        
+        // Return success response
+        res.json({
+            success: true,
+            message: "Pickup submitted successfully",
+            data: {
+                pickupId: savedRecord._id,
+                customerId: customer._id,
+                buildingId: formData.buildingId,
+                amount: totalAmount,
+                pickupDate: pickupDate.toISOString(),
+                firstPhotoUrl: firstPhotoUrl,
+                secondPhotoUrl: secondPhotoUrl,
+                zohoInvoiceId: zohoInvoice?.invoice?.invoice_id || null,
+                zohoSyncStatus: zohoSyncStatus
+            }
+        });
+        
+    } catch (error) {
+        console.error("❌ Error processing form submission:", error);
+        res.status(500).json({
+            success: false,
+            error: error.message,
+            details: "Failed to process pickup submission"
+        });
+    }
+});
+
+
+// ============================================================================
+// PICKUP DETAILS API
+// ============================================================================
+
+app.get("/api/pickups/:id", async (req, res) => {
+    try {
+        const pickup = await FormSubmission.findById(req.params.id);
+        
+        if (!pickup) {
+            return res.status(404).json({ success: false, error: "Pickup not found" });
+        }
+        
+        const customer = await CustomerData.findById(pickup.userId);
+        
+        const pickupDetails = {
+            id: pickup._id,
+            customer: {
+                name: pickup.customerName || customer?.fullName || "Unknown",
+                email: pickup.customerEmail || customer?.email || "",
+                phone: pickup.customerPhone || customer?.phone || "",
+                address: pickup.customerAddress || customer?.address || "",
+                type: pickup.customerType || "PAYT - Residential"
+            },
+            pickup: {
+                buildingId: pickup.buildingId, date: pickup.pickUpDate, binType: pickup.binType,
+                wheelieBinType: pickup.wheelieBinType || "", quantity: pickup.binQuantity,
+                amount: pickup.amount || 0, incidentReport: pickup.incidentReport || ""
+            },
+            photos: { before: pickup.firstPhoto || "", after: pickup.secondPhoto || "" },
+            location: { latitude: pickup.latitude || 0, longitude: pickup.longitude || 0 },
+            metadata: {
+                supervisorId: pickup.supervisorId, formId: pickup.formId,
+                createdAt: pickup.createdAt, submittedAt: pickup.createdAt
+            }
+        };
+        
+        res.json({ success: true, data: pickupDetails });
+        
+    } catch (error) {
+        console.error("Error fetching pickup details:", error);
+        res.status(500).json({ success: false, error: error.message });
+    }
+});
+
+app.get("/api/pickups", async (req, res) => {
+    try {
+        const page = parseInt(req.query.page) || 1;
+        const limit = parseInt(req.query.limit) || 50;
+        const skip = (page - 1) * limit;
+        
+        const pickups = await FormSubmission.find()
+            .sort({ createdAt: -1 })
+            .skip(skip)
+            .limit(limit)
+            .select('_id customerName buildingId pickUpDate amount binType binQuantity customerType createdAt');
+        
+        const total = await FormSubmission.countDocuments();
+        
+        res.json({
+            success: true,
+            data: {
+                pickups: pickups,
+                pagination: { page: page, limit: limit, total: total, pages: Math.ceil(total / limit) }
+            }
+        });
+        
+    } catch (error) {
+        console.error("Error fetching pickups:", error);
+        res.status(500).json({ success: false, error: error.message });
+    }
+});
+
+// ========== CUSTOMER CONTACT MANAGEMENT API ==========
+
+/**
+ * GET /api/v1/customer/contact/:buildingId
+ * Get customer contact information for a building with edit permissions
+ * Returns the most recent contact info and whether it can be edited
+ */
+app.get('/api/v1/customer/contact/:buildingId', async (req, res) => {
+    try {
+        const { buildingId } = req.params;
+        
+        // Find the most recent customer record for this building
+        const customer = await CustomerData.findOne({ buildingId })
+            .sort({ createdAt: -1 })
+            .select('fullName email phone contactSource lastUpdatedBy createdAt updatedAt');
+        
+        if (!customer) {
+            return res.json({
+                success: true,
+                buildingId,
+                hasContact: false,
+                contact: null,
+                canEdit: true,  // No existing contact, can create new
+                message: 'No contact information found for this building'
+            });
+        }
+        
+        // Determine if contact info can be edited
+        // ArcGIS entries cannot be edited by field workers
+        const canEdit = customer.contactSource !== 'arcgis';
+        
+        res.json({
+            success: true,
+            buildingId,
+            hasContact: true,
+            contact: {
+                fullName: customer.fullName,
+                email: customer.email,
+                phone: customer.phone,
+                source: customer.contactSource,
+                lastUpdatedBy: customer.lastUpdatedBy,
+                lastUpdated: customer.updatedAt
+            },
+            canEdit,
+            message: canEdit 
+                ? 'Contact information can be edited' 
+                : 'Contact information is locked (managed by ArcGIS)'
+        });
+        
+    } catch (error) {
+        console.error('Error fetching customer contact:', error);
+        res.status(500).json({
+            success: false,
+            error: 'Failed to fetch customer contact',
+            message: error.message
+        });
+    }
+});
+
+/**
+ * POST /api/v1/customer/contact
+ * Update or create customer contact information
+ * Respects source priority: arcgis > field_worker
+ */
+app.post('/api/v1/customer/contact', async (req, res) => {
+    try {
+        const { buildingId, fullName, email, phone, source, userId } = req.body;
+        
+        // Validate required fields
+        if (!buildingId || !fullName) {
+            return res.status(400).json({
+                success: false,
+                error: 'Missing required fields: buildingId, fullName'
+            });
+        }
+        
+        // Default source to field_worker if not specified
+        const contactSource = source || 'field_worker';
+        
+        // Find existing customer record
+        const existingCustomer = await CustomerData.findOne({ buildingId })
+            .sort({ createdAt: -1 });
+        
+        // Check if update is allowed
+        if (existingCustomer && existingCustomer.contactSource === 'arcgis' && contactSource === 'field_worker') {
+            return res.status(403).json({
+                success: false,
+                error: 'Cannot edit contact information',
+                message: 'This contact information is managed by ArcGIS and cannot be edited by field workers'
+            });
+        }
+        
+        // Update or create customer record
+        const customerData = {
+            buildingId,
+            fullName,
+            email: email || existingCustomer?.email || 'billing@mottainai.africa',
+            phone: phone || existingCustomer?.phone || '08000000000',
+            contactSource,
+            lastUpdatedBy: userId || 'unknown',
+            updatedAt: new Date()
+        };
+        
+        const customer = await CustomerData.findOneAndUpdate(
+            { buildingId },
+            customerData,
+            { upsert: true, new: true, setDefaultsOnInsert: true }
+        );
+        
+        res.json({
+            success: true,
+            message: 'Customer contact information updated successfully',
+            customer: {
+                _id: customer._id,
+                buildingId: customer.buildingId,
+                fullName: customer.fullName,
+                email: customer.email,
+                phone: customer.phone,
+                source: customer.contactSource,
+                canEdit: customer.contactSource !== 'arcgis'
+            }
+        });
+        
+    } catch (error) {
+        console.error('Error updating customer contact:', error);
+        res.status(500).json({
+            success: false,
+            error: 'Failed to update customer contact',
+            message: error.message
+        });
+    }
+});
+app.listen(3003, function () {
+    console.log("server running on PORT 3003");
+});
+
+// ============================================================================
+// GLOBAL ERROR HANDLER
+// ============================================================================
+app.use((err, req, res, next) => {
+    console.error('❌ Unhandled error:', err);
+    const statusCode = err.statusCode || err.status || 500;
+    res.status(statusCode).json({
+        success: false,
+        error: err.message || 'Internal server error',
+        details: process.env.NODE_ENV === 'production' ? 'An error occurred' : err.stack
+    });
+});
+
+// 404 Handler
+app.use((req, res) => {
+    res.status(404).json({ success: false, error: 'Route not found', path: req.path });
+});

@@ -5,6 +5,10 @@ import formsRouter from './forms.js';
 import filesRouter from './files.js';
 import path from "path";
 import formsSubmissionRouter from './formSubmission.js';
+import companiesRouter from './companies.js';
+import zohoAuthRouter from './zohoAuth.js';
+import oauthRedirectRouter from './oauthRedirect.js';
+import franchiseeRouter from './franchisee.js';
 
 const __dirname = path.resolve();
 const router = express.Router();
@@ -23,11 +27,26 @@ const defaultRoutes = [
         path: '/files',
         route: filesRouter,
     },
-    // {
-    //     path: '/forms/submit',
-    //     route: formsSubmissionRouter,
-
-    // }
+    {
+        path: '/companies',
+        route: companiesRouter,
+    },
+     {
+         path: '/forms/submit',
+         route: formsSubmissionRouter,
+     },
+     {
+         path: '/zoho',
+         route: zohoAuthRouter,
+     },
+     {
+         path: '/oauth',
+         route: oauthRedirectRouter,
+     },
+     {
+         path: '/franchisee',
+         route: franchiseeRouter,
+     }
 ];
 
 defaultRoutes.forEach((route) => {
@@ -37,8 +56,6 @@ defaultRoutes.forEach((route) => {
 
 router.use('/uploads', express.static(path.join(__dirname, '/uploads')));
 router.use(express.static("public", { dotfiles: "allow" }));
-router.get('(/*)?', async (req, res, next) => {
-    res.sendFile(path.join(buildPath, 'index.html'));
-});
+// Catch-all route removed - will be added in server.js only for '/' mount point
 
 export default router;

@@ -1,0 +1,97 @@
+╔══════════════════════════════════════════════════════════════════════╗
+║           ZOHO BOOKS INTEGRATION - QUICK REFERENCE                   ║
+╚══════════════════════════════════════════════════════════════════════╝
+
+📋 ESSENTIAL COMMANDS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Check Token Status:
+  curl -s 'https://upwork.kowope.xyz/zoho/status' | python3 -m json.tool
+
+View PM2 Logs:
+  ssh root@172.232.24.180
+  pm2 logs mottainai-backend --lines 50
+
+Check Database Token:
+  mongo arcgis --eval "db.zohotokens.find().sort({createdAt:-1}).limit(1).pretty()"
+
+Restart Backend:
+  pm2 restart mottainai-backend
+
+View Refresh Logs:
+  tail -f /var/log/zoho-refresh.log
+  tail -f /var/log/zoho-monitor.log
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🔑 OAUTH CREDENTIALS (Upwork App)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Client ID:        1000.777ALMBZC841BBH2OUYJ9HU4J66VVK
+Client Secret:    7ec783f8c19aff7e75e860d5baf233dcca846afe13
+Redirect URI:     https://upwork.kowope.xyz/oauth
+Organization ID:  854644244
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🔄 RE-AUTHORIZE (if token lost)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+1. Visit: https://upwork.kowope.xyz/zoho/authorize
+2. Click "Accept" on Zoho authorization page
+3. Verify: curl https://upwork.kowope.xyz/zoho/status
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+⚙️ CRON JOBS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Daily Token Refresh (2 AM):
+  0 2 * * * cd /var/www/upwork.kowope.xyz && node zoho-token-refresh.mjs
+
+Token Health Monitor (Every 6 hours):
+  0 */6 * * * cd /var/www/upwork.kowope.xyz && node zoho-token-monitor.mjs
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+📁 KEY FILES
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Environment:
+  /var/www/upwork.kowope.xyz/.env
+
+OAuth Routes:
+  /var/www/upwork.kowope.xyz/src/Routes/V1/zohoAuth.js
+  /var/www/upwork.kowope.xyz/src/Routes/V1/oauthRedirect.js
+  /var/www/upwork.kowope.xyz/src/Routes/V1/route.js
+
+Zoho API Integration:
+  /var/www/upwork.kowope.xyz/src/utils/zohoBooks.js
+
+Server Entry:
+  /var/www/upwork.kowope.xyz/server.js
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🚨 TROUBLESHOOTING
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Problem: Token expired and not refreshing
+Solution: Re-authorize at /zoho/authorize
+
+Problem: Invoices not created
+Solution: Check PM2 logs for Zoho API errors
+
+Problem: "Route not found" on /oauth
+Solution: Verify oauthRedirect.js is deployed and route.js is updated
+
+Problem: Wrong credentials still showing
+Solution: Restart PM2 and verify server.js has forced env vars at top
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+✅ SYSTEM STATUS: OPERATIONAL
+Last Updated: November 28, 2025
+Token Status: VALID (expires in 1 hour, auto-refresh enabled)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
