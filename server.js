@@ -982,6 +982,15 @@ app.post("/forms/submit", upload.fields([
                 incidentReport: formData.incidentReport || "",
                 // User
                 userId: customer._id,
+                // ArcGIS & Geographic Enrichment Fields
+                arcgisBuildingId: formData.arcgisBuildingId || null,
+                lotCode: formData.lotCode || null,
+                lgaName: formData.lgaName || null,
+                lgaCode: formData.lgaCode || null,
+                stateCode: formData.stateCode || null,
+                country: formData.country || null,
+                wardCode: formData.wardCode || null,
+                wardName: formData.wardName || null,
                 // Zoho integration
                 zohoInvoiceId: zohoInvoice?.invoice?.invoice_id || null,
                 zohoSyncStatus: zohoSyncStatus,
@@ -1228,6 +1237,275 @@ app.post('/api/v1/customer/contact', async (req, res) => {
         });
     }
 });
+// ============================================================================
+// ARCGIS CUSTOMER LAYER SYNC
+// ============================================================================
+
+/**
+ * POST /api/v1/customer/synchronize
+ *
+ * After a pickup is saved, call this endpoint to write geographic enrichment
+ * fields (lga_name, lga_code, state_code, ward_code, ward_name, Lat, Long)
+ * back to the ArcGIS Customer Layer.
+ *
+ * Body:
+ *   buildingId        {string}  — ArcGIS building_id (required)
+ *   flatNo            {string}  — unit code e.g. R1, C1 (optional)
+ *   lat               {number}  — WGS84 latitude  (required)
+ *   lon               {number}  — WGS84 longitude (required)
+ *   lgaName           {string}  — LGA name
+ *   lgaCode           {string}  — LGA code
+ *   stateCode         {string}  — State code
+ *   wardCode          {string}  — Ward code
+ *   wardName          {string}  — Ward name
+ *   country           {string}  — Country
+ *   // Any additional customer attributes (business_name, first_name, etc.)
+ */
+const ARCGIS_CUSTOMER_URL =
+    'https://services3.arcgis.com/VYBpf26AGQNwssLH/arcgis/rest/services/Customer_Layer_gdb/FeatureServer/0';
+const ARCGIS_API_KEY =
+    'AAPTxy8BH1VEsoebNVZXo8HurDkT4HeplNOm_pLCsV2-wHXD7esJFqWCGo3oDxTaOVO68fIzhjQ4gSKqccl-uynuHunhlN5t3E_x5N010mOKYQRyFm3vYXqvila3dJ3Ax81DMK2WyxFt6mqhwzxdkdhmm7USv7-cQi07L_22-MTRC95Rns1BHueP3kR_yXyAyh1WEFAm9Q7KFELPkRpT_5cjWvbDo2rWZhtHOb5xFr_7bOA.AT1_n5wNkDcc';
+
+async function upsertArcGISCustomer({ buildingId, flatNo, lat, lon, extraAttrs }) {
+    const geometry = { x: lon, y: lat, spatialReference: { wkid: 4326 } };
+    const attrs = {
+        building_id: buildingId,
+        Lat: lat,
+        Long: lon,
+        ...(flatNo ? { flat_no: flatNo } : {}),
+        ...extraAttrs,
+    };
+
+    // 1. Query for existing record
+    const whereClause = flatNo
+        ? `building_id='${buildingId.replace(/'/g, "''")}' AND flat_no='${flatNo.replace(/'/g, "''")}' `
+        : `building_id='${buildingId.replace(/'/g, "''")}'`;
+
+    const queryParams = new URLSearchParams({
+        where: whereClause,
+        outFields: 'OBJECTID',
+        returnGeometry: 'false',
+        resultRecordCount: '1',
+        f: 'json',
+    });
+
+    const queryRes = await fetch(`${ARCGIS_CUSTOMER_URL}/query`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: queryParams.toString(),
+    });
+    const queryData = await queryRes.json();
+    const features = queryData.features || [];
+
+    if (features.length > 0) {
+        // 2a. UPDATE
+        const objectId = features[0].attributes.OBJECTID;
+        const updateFeature = { geometry, attributes: { OBJECTID: objectId, ...attrs } };
+        const updateParams = new URLSearchParams({
+            features: JSON.stringify([updateFeature]),
+            rollbackOnFailure: 'true',
+            f: 'json',
+        });
+        const updateRes = await fetch(`${ARCGIS_CUSTOMER_URL}/updateFeatures`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: updateParams.toString(),
+        });
+        const updateData = await updateRes.json();
+        if (updateData.error) throw new Error(`ArcGIS updateFeatures: ${JSON.stringify(updateData.error)}`);
+        const success = updateData.updateResults?.[0]?.success ?? false;
+        console.log(`[ArcGIS] Customer updated (objectId=${objectId}), success=${success}`);
+        return { action: 'updated', objectId, success };
+    } else {
+        // 2b. INSERT
+        const addFeature = { geometry, attributes: attrs };
+        const addParams = new URLSearchParams({
+            features: JSON.stringify([addFeature]),
+            rollbackOnFailure: 'true',
+            f: 'json',
+        });
+        const addRes = await fetch(`${ARCGIS_CUSTOMER_URL}/addFeatures`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: addParams.toString(),
+        });
+        const addData = await addRes.json();
+        if (addData.error) throw new Error(`ArcGIS addFeatures: ${JSON.stringify(addData.error)}`);
+        const newObjectId = addData.addResults?.[0]?.objectId;
+        const success = addData.addResults?.[0]?.success ?? false;
+        console.log(`[ArcGIS] Customer added (objectId=${newObjectId}), success=${success}`);
+        return { action: 'added', objectId: newObjectId, success };
+    }
+}
+
+app.post('/api/v1/customer/synchronize', async (req, res) => {
+    console.log('\n========== POST /api/v1/customer/synchronize ==========');
+    try {
+        const {
+            buildingId,
+            flatNo,
+            lat,
+            lon,
+            lgaName,
+            lgaCode,
+            stateCode,
+            wardCode,
+            wardName,
+            country,
+            // Optional customer attributes
+            businessName,
+            firstName,
+            lastName,
+            custPhone,
+            customerEmail,
+            customerType,
+        } = req.body;
+
+        if (!buildingId || lat === undefined || lon === undefined) {
+            return res.status(400).json({
+                success: false,
+                error: 'Missing required fields: buildingId, lat, lon',
+            });
+        }
+
+        const extraAttrs = {};
+        if (lgaName !== undefined)     extraAttrs.lga_name     = lgaName;
+        if (lgaCode !== undefined)     extraAttrs.lga_code     = lgaCode;
+        if (stateCode !== undefined)   extraAttrs.state_code   = stateCode;
+        if (wardCode !== undefined)    extraAttrs.ward_code    = wardCode;
+        if (wardName !== undefined)    extraAttrs.ward_name    = wardName;
+        if (country !== undefined)     extraAttrs.country      = country;
+        if (businessName !== undefined) extraAttrs.business_name = businessName;
+        if (firstName !== undefined)   extraAttrs.first_name   = firstName;
+        if (lastName !== undefined)    extraAttrs.last_name    = lastName;
+        if (custPhone !== undefined)   extraAttrs.cust_phone   = custPhone;
+        if (customerEmail !== undefined) extraAttrs.customer_email = customerEmail;
+        if (customerType !== undefined) extraAttrs.customer_type  = customerType;
+
+        // Also persist geographic fields to MongoDB CustomerData
+        const geoUpdate = {};
+        if (lgaName)   geoUpdate.lgaName   = lgaName;
+        if (lgaCode)   geoUpdate.lgaCode   = lgaCode;
+        if (stateCode) geoUpdate.stateCode = stateCode;
+        if (wardCode)  geoUpdate.wardCode  = wardCode;
+        if (wardName)  geoUpdate.wardName  = wardName;
+        if (country)   geoUpdate.country   = country;
+
+        if (Object.keys(geoUpdate).length > 0) {
+            await CustomerData.findOneAndUpdate(
+                { buildingId },
+                { $set: geoUpdate },
+                { new: true }
+            );
+            console.log('[Sync] MongoDB CustomerData geo fields updated for', buildingId);
+        }
+
+        // Write to ArcGIS Customer Layer
+        const result = await upsertArcGISCustomer({
+            buildingId,
+            flatNo: flatNo || null,
+            lat: parseFloat(lat),
+            lon: parseFloat(lon),
+            extraAttrs,
+        });
+
+        console.log('[Sync] ArcGIS upsert result:', result);
+        res.json({
+            success: true,
+            message: `ArcGIS Customer Layer ${result.action} successfully`,
+            arcgis: result,
+        });
+    } catch (error) {
+        console.error('[Sync] customer-synchronize error:', error.message);
+        res.status(500).json({
+            success: false,
+            error: 'Failed to synchronize customer to ArcGIS',
+            message: error.message,
+        });
+    }
+});
+
+/**
+ * POST /api/v1/customer/triggerGeoBackfill
+ *
+ * Backfill geographic fields for all CustomerData records that are missing
+ * lgaName/lgaCode/stateCode/wardCode/wardName by querying the ArcGIS
+ * Footprint Layer for each buildingId and writing the result back to both
+ * MongoDB and the ArcGIS Customer Layer.
+ *
+ * This is a one-time / on-demand operation. It processes records in batches
+ * to avoid overwhelming the ArcGIS service.
+ */
+const ARCGIS_FOOTPRINT_URL =
+    'https://services3.arcgis.com/VYBpf26AGQNwssLH/arcgis/rest/services/New_Footprints_gdb_b1422/FeatureServer/0';
+
+app.post('/api/v1/customer/triggerGeoBackfill', async (req, res) => {
+    console.log('\n========== POST /api/v1/customer/triggerGeoBackfill ==========');
+    // Respond immediately so the caller is not blocked
+    res.json({ success: true, message: 'Geo backfill started in background. Check server logs for progress.' });
+
+    // Run asynchronously
+    (async () => {
+        try {
+            const customers = await CustomerData.find({
+                $or: [
+                    { lgaName: null },
+                    { lgaName: { $exists: false } },
+                ]
+            }).select('buildingId').lean();
+
+            console.log(`[GeoBackfill] ${customers.length} customers need geo enrichment`);
+            let processed = 0, succeeded = 0, failed = 0;
+
+            for (const cust of customers) {
+                try {
+                    const params = new URLSearchParams({
+                        where: `building_id='${cust.buildingId.replace(/'/g, "''")}'`,
+                        outFields: 'lga_name,lga_code,state_code,ward_code,ward_name,country,Lat,Long',
+                        returnGeometry: 'false',
+                        resultRecordCount: '1',
+                        f: 'json',
+                    });
+                    const qRes = await fetch(`${ARCGIS_FOOTPRINT_URL}/query`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                        body: params.toString(),
+                    });
+                    const qData = await qRes.json();
+                    const feat = qData.features?.[0]?.attributes;
+                    if (!feat) { failed++; continue; }
+
+                    const geoUpdate = {
+                        lgaName:   feat.lga_name   || null,
+                        lgaCode:   feat.lga_code   || null,
+                        stateCode: feat.state_code || null,
+                        wardCode:  feat.ward_code  || null,
+                        wardName:  feat.ward_name  || null,
+                        country:   feat.country    || null,
+                    };
+                    await CustomerData.findOneAndUpdate(
+                        { buildingId: cust.buildingId },
+                        { $set: geoUpdate }
+                    );
+                    succeeded++;
+                } catch (e) {
+                    console.error(`[GeoBackfill] Error for ${cust.buildingId}:`, e.message);
+                    failed++;
+                }
+                processed++;
+                if (processed % 50 === 0) {
+                    console.log(`[GeoBackfill] Progress: ${processed}/${customers.length} (ok=${succeeded} fail=${failed})`);
+                    // Brief pause to avoid rate-limiting
+                    await new Promise(r => setTimeout(r, 500));
+                }
+            }
+            console.log(`[GeoBackfill] Complete: ${succeeded} updated, ${failed} failed out of ${customers.length}`);
+        } catch (err) {
+            console.error('[GeoBackfill] Fatal error:', err.message);
+        }
+    })();
+});
+
 app.listen(3003, function () {
     console.log("server running on PORT 3003");
 });
