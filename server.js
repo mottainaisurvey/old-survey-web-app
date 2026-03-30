@@ -1338,7 +1338,12 @@ async function upsertArcGISCustomer({ buildingId, flatNo, lat, lon, extraAttrs }
     }
 }
 
-app.post('/api/v1/customer/synchronize', async (req, res) => {
+// Alias without /api/v1 prefix (for Nginx proxy that strips the prefix)
+app.post('/customer/synchronize', async (req, res) => {
+    req.url = '/api/v1/customer/synchronize'; // for logging
+    return customerSynchronizeHandler(req, res);
+});
+async function customerSynchronizeHandler(req, res) {
     console.log('\n========== POST /api/v1/customer/synchronize ==========');
     try {
         const {
@@ -1352,7 +1357,6 @@ app.post('/api/v1/customer/synchronize', async (req, res) => {
             wardCode,
             wardName,
             country,
-            // Optional customer attributes
             businessName,
             firstName,
             lastName,
@@ -1382,7 +1386,6 @@ app.post('/api/v1/customer/synchronize', async (req, res) => {
         if (customerEmail !== undefined) extraAttrs.customer_email = customerEmail;
         if (customerType !== undefined) extraAttrs.customer_type  = customerType;
 
-        // Also persist geographic fields to MongoDB CustomerData
         const geoUpdate = {};
         if (lgaName)   geoUpdate.lgaName   = lgaName;
         if (lgaCode)   geoUpdate.lgaCode   = lgaCode;
@@ -1400,7 +1403,6 @@ app.post('/api/v1/customer/synchronize', async (req, res) => {
             console.log('[Sync] MongoDB CustomerData geo fields updated for', buildingId);
         }
 
-        // Write to ArcGIS Customer Layer
         const result = await upsertArcGISCustomer({
             buildingId,
             flatNo: flatNo || null,
@@ -1423,7 +1425,9 @@ app.post('/api/v1/customer/synchronize', async (req, res) => {
             message: error.message,
         });
     }
-});
+}
+// /api/v1 prefixed alias — delegates to shared handler
+app.post('/api/v1/customer/synchronize', (req, res) => customerSynchronizeHandler(req, res));
 
 /**
  * POST /api/v1/customer/triggerGeoBackfill
@@ -1504,6 +1508,13 @@ app.post('/api/v1/customer/triggerGeoBackfill', async (req, res) => {
             console.error('[GeoBackfill] Fatal error:', err.message);
         }
     })();
+});
+
+// Alias without /api/v1 prefix for triggerGeoBackfill
+app.post('/customer/triggerGeoBackfill', (req, res) => {
+    // Delegate to the /api/v1 handler by re-routing
+    req.url = '/api/v1/customer/triggerGeoBackfill';
+    app._router.handle(req, res, () => {});
 });
 
 app.listen(3003, function () {
