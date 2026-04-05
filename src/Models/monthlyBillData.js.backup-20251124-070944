@@ -1,0 +1,71 @@
+import mongoose from "mongoose";
+
+const MonthlyBillDataSchema = new mongoose.Schema({
+    userId: {
+        type: String,
+        required: true
+    },
+    month: {
+        type: String,
+        required: true,
+        default: () => new Date().getMonth().toString()
+    },
+    year: {
+        type: Number,
+        required: true,
+        default: () => new Date().getFullYear()
+    },
+    status: {
+        type: Boolean,  // FIXED: Changed from String to Boolean
+        required: true,
+        default: false
+    },
+    amount: {
+        type: Number,
+        required: true
+    },
+    quantity: {
+        type: Number,
+        required: true
+    },
+    nameBin: {
+        type: String,
+        required: true
+    },
+    splitCode: {
+        type: String,
+        required: true
+    },
+    buildingId: {
+        type: String,
+        required: true
+    },
+    quickbookInvoices: {
+        type: String,
+        default: "000",
+        required: false  // Changed to false since it's set later
+    },
+    transcationId: {
+        type: String,
+        default: "000",
+        required: false  // Changed to false since it's set later
+    },
+    isMonthly: {
+        type: Boolean,
+        required: true
+    },
+    createdAt: {
+        type: Date,
+        default: Date.now
+    }
+});
+
+// Add indexes for efficient querying
+MonthlyBillDataSchema.index({ status: 1, buildingId: 1, isMonthly: 1 });
+MonthlyBillDataSchema.index({ transcationId: 1 });
+MonthlyBillDataSchema.index({ quickbookInvoices: 1 });
+MonthlyBillDataSchema.index({ month: 1, year: 1 });
+
+const MonthlyBillData = mongoose.model("MonthlyBillData", MonthlyBillDataSchema);
+
+export default MonthlyBillData;

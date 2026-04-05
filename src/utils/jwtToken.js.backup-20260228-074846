@@ -1,0 +1,111 @@
+import jwt from 'jsonwebtoken';
+
+const secret = 'sjdhasjkdhaskj';
+
+// Token expiry times
+const ACTIVE_TOKEN_EXPIRY = '1h';  // 1 hour for active use
+const MAX_SESSION_EXPIRY = '8h';   // 8 hours maximum session
+const REFRESH_THRESHOLD = 15 * 60; // Refresh if less than 15 minutes left
+
+const createJwtToken = (user, maxSession = false) => {
+    const expiresIn = maxSession ? MAX_SESSION_EXPIRY : ACTIVE_TOKEN_EXPIRY;
+    const token = jwt.sign({
+        id: user._id,
+        email: user.email,
+        fullName: user.fullName,
+        phone: user.phone,
+        role: user.role,
+        // Track when the session started (for max session enforcement)
+        sessionStart: user.sessionStart || Date.now(),
+    }, secret, { expiresIn });
+    return token;
+}
+
+const createTokenForForgetPassword = (user) => {
+    const token = jwt.sign({
+        id: user._id,
+        email: user.email,
+        type: "password-reset"
+    }, secret, { expiresIn: '1h' });
+    return token;
+}
+
+const verifyTokenForForgetPassword = (token) => {
+    try {
+        const tokenVerified = jwt.verify(token, secret);
+        return tokenVerified;
+    } catch (err) {
+        return null;
+    }
+}
+
+const verifyToken = (token) => {
+    // Support both "Bearer <token>" and raw token formats
+    let t = token;
+    if (token.startsWith('Bearer ')) {
+        t = token.split('Bearer ')[1];
+    }
+    try {
+        const tokenVerified = jwt.verify(t, secret);
+        return tokenVerified;
+    } catch (err) {
+        console.log('[JWT] Token verification error:', err.message);
+        return null;
+    }
+}
+
+/**
+ * Check if token needs refresh and return new token if needed
+ * @param {string} token - Current JWT token
+ * @returns {object} { needsRefresh: boolean, newToken: string|null, user: object|null, reason: string }
+ */
+const checkAndRefreshToken = (token) => {
+    const decoded = verifyToken(token);
+    
+    if (!decoded) {
+        return { needsRefresh: false, newToken: null, user: null, reason: 'invalid_token' };
+    }
+    
+    const now = Math.floor(Date.now() / 1000);
+    const timeUntilExpiry = decoded.exp - now;
+    const sessionAge = now - (decoded.sessionStart / 1000);
+    const maxSessionSeconds = 8 * 60 * 60; // 8 hours in seconds
+    
+    // Check if session has exceeded maximum duration
+    if (sessionAge > maxSessionSeconds) {
+        return { needsRefresh: false, newToken: null, user: null, reason: 'max_session_exceeded' };
+    }
+    
+    // Check if token is close to expiring (less than 15 minutes left)
+    if (timeUntilExpiry < REFRESH_THRESHOLD) {
+        console.log('[JWT] Token expiring soon, issuing refresh. Time left:', timeUntilExpiry, 'seconds');
+        
+        // Create new token with same session start time
+        const newToken = createJwtToken({
+            _id: decoded.id,
+            email: decoded.email,
+            fullName: decoded.fullName,
+            phone: decoded.phone,
+            role: decoded.role,
+            sessionStart: decoded.sessionStart
+        });
+        
+        return { 
+            needsRefresh: true, 
+            newToken, 
+            user: decoded,
+            reason: 'token_refreshed',
+            timeUntilExpiry 
+        };
+    }
+    
+    return { needsRefresh: false, newToken: null, user: decoded, reason: 'token_valid' };
+}
+
+export { 
+    createJwtToken, 
+    verifyToken, 
+    createTokenForForgetPassword, 
+    verifyTokenForForgetPassword,
+    checkAndRefreshToken 
+};

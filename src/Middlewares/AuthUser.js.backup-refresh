@@ -1,0 +1,41 @@
+import { verifyToken } from "../utils/jwtToken.js";
+const checkAuth = (...roles) => {
+    return (req, res, next) => {
+        console.log('[CheckAuth] Checking authentication for:', req.path);
+        console.log('[CheckAuth] Headers:', JSON.stringify(req.headers, null, 2));
+        
+        const { authorization } = req.headers;
+        if (!authorization) {
+            console.log('[CheckAuth] No authorization header');
+            return res.status(401).json({
+                message: 'Unauthorized'
+            });
+        }
+        
+        console.log('[CheckAuth] Authorization header:', authorization);
+        const decodedToken = verifyToken(authorization);
+        
+        if (!decodedToken) {
+            console.log('[CheckAuth] Token verification failed');
+            return res.status(401).json({
+                message: 'Unauthorized'
+            });
+        }
+        
+        console.log('[CheckAuth] Token verified:', decodedToken);
+        console.log('[CheckAuth] Required roles:', roles);
+        console.log('[CheckAuth] User role:', decodedToken.role);
+        
+        if (!roles.includes(decodedToken.role)) {
+            console.log('[CheckAuth] Role forbidden');
+            return res.status(403).json({
+                message: 'Forbidden'
+            });
+        }
+        
+        console.log('[CheckAuth] Authentication successful');
+        req.user = decodedToken;
+        next();
+    }
+}
+export default checkAuth;

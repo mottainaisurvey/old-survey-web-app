@@ -1,5 +1,6 @@
 import express from 'express';
 import User from '../../Models/user.js';
+import Company from '../../Models/company.js';
 import validate from '../../Middlewares/Validate.js';
 import { userLoginSchema, userSchema } from '../../Validation/user.js';
 import catchAsync from '../../utils/cacheAsync.js';
@@ -78,14 +79,72 @@ userRouter.post('/login', validate(userLoginSchema), catchAsync(async (req, res)
         return res.status(400).send({ error: 'Invalid email or password' });
     }
     const token = createJwtToken(user);
+
+    // Fetch assigned lots from the user's company
+    let assignedLots = [];
+    let companyInfo = null;
+    try {
+        if (user.role === 'admin' || user.role === 'superadmin') {
+            // Admins get all lots from all active companies
+            const allCompanies = await Company.find({ active: true }).select('companyId companyName operationalLots');
+            assignedLots = allCompanies.flatMap(c =>
+                (c.operationalLots || []).map(lot => ({
+                    lotCode: lot.lotCode,
+                    lotName: lot.lotName,
+                    companyId: c.companyId,
+                    companyName: c.companyName
+                }))
+            );
+        } else if (user.role === 'cherry_picker') {
+            // Cherry pickers get all lots from all active companies
+            const allCompanies = await Company.find({ active: true }).select('companyId companyName operationalLots');
+            assignedLots = allCompanies.flatMap(c =>
+                (c.operationalLots || []).map(lot => ({
+                    lotCode: lot.lotCode,
+                    lotName: lot.lotName,
+                    companyId: c.companyId,
+                    companyName: c.companyName
+                }))
+            );
+        } else if (user.companyId) {
+            // Regular users: find their company by companyId (handles both string code and ObjectId)
+            let company = null;
+            // Try string companyId first (e.g. "AFT-OKULEYE")
+            company = await Company.findOne({ companyId: user.companyId, active: true });
+            // If not found, try by MongoDB ObjectId
+            if (!company) {
+                try {
+                    company = await Company.findById(user.companyId);
+                } catch(e) { /* not a valid ObjectId, ignore */ }
+            }
+            if (company) {
+                companyInfo = { id: company._id, companyId: company.companyId, companyName: company.companyName };
+                assignedLots = (company.operationalLots || []).map(lot => ({
+                    lotCode: lot.lotCode,
+                    lotName: lot.lotName,
+                    companyId: company.companyId,
+                    companyName: company.companyName
+                }));
+            }
+        }
+    } catch (err) {
+        console.error('[Login] Error fetching lots:', err.message);
+        // Non-fatal: continue login without lots
+    }
+
     res.status(200).send({
         token,
         user: {
             id: user._id,
+            _id: user._id,
             email: user.email,
             fullName: user.fullName,
             phone: user.phone,
-            role: user.role
+            role: user.role,
+            companyId: user.companyId || null,
+            company: companyInfo,
+            assignedLots: assignedLots,
+            defaultLotCode: user.defaultLotCode || null
         }
     });
 }));

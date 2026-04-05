@@ -30,6 +30,14 @@ const userSchema = new mongoose.Schema({
         required: true,
         default: false
     },
+    companyId: {
+        type: String,
+        default: null
+    },
+    defaultLotCode: {
+        type: String,
+        default: null
+    },
 },
     {
         timestamps: true

@@ -1,0 +1,95 @@
+import mongoose from "mongoose";
+
+const formSubmissionSchema = new mongoose.Schema({
+    formId: {
+        type: String,
+        required: true
+    },
+    supervisorId: {
+        type: String,
+        required: true
+    },
+    firstPhoto: {
+        type: String,
+        required: false
+    },
+    secondPhoto: {
+        type: String,
+        required: false
+    },
+    customerType: {
+        type: String,
+        required: true
+    },
+    binType: {
+        type: String,
+        required: true
+    },
+    wheelieBinType: {
+        type: String,
+    },
+    wheeliePriceCustom: {
+        type: String,
+    },
+    binQuantity: {
+        type: Number,
+        required: true
+    },
+    buildingId: {
+        type: String,
+        required: true
+    },
+    pickUpDate: {
+        type: Date,
+        required: true
+    },
+    incidentReport: {
+        type: String,
+    },
+    userId: {
+        type: String,
+        required: true
+    },
+    amount: {
+        type: Number,
+        default: 0,
+        required: true
+    },
+    customerName: {
+        type: String,
+        required: false
+    },
+    customerEmail: {
+        type: String,
+        required: false
+    },
+    customerPhone: {
+        type: String,
+        required: false
+    },
+    customerAddress: {
+        type: String,
+        required: false
+    },
+    latitude: {
+        type: Number,
+        required: false,
+        default: 0
+    },
+    longitude: {
+        type: Number,
+        required: false,
+        default: 0
+    },
+    createdAt: {
+        type: Date,
+        default: Date.now
+    },
+});
+
+formSubmissionSchema.index({ buildingId: 1, createdAt: -1 });
+formSubmissionSchema.index({ userId: 1, createdAt: -1 });
+formSubmissionSchema.index({ pickUpDate: 1 });
+
+const FormSubmission = mongoose.model('FormSubmission', formSubmissionSchema);
+export default FormSubmission;

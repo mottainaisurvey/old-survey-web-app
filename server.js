@@ -1,8 +1,8 @@
 // CRITICAL: Set Zoho credentials BEFORE any imports
 // This ensures all modules see the correct values
-process.env.ZOHO_CLIENT_ID = '1000.777ALMBZC841BBH2OUYJ9HU4J66VVK';
-process.env.ZOHO_CLIENT_SECRET = '7ec783f8c19aff7e75e860d5baf233dcca846afe13';
-process.env.ZOHO_REDIRECT_URI = 'https://upwork.kowope.xyz/oauth';
+// ZOHO_CLIENT_ID loaded from .env
+// ZOHO_CLIENT_SECRET loaded from .env
+// ZOHO_REDIRECT_URI loaded from .env
 
 import express from "express";
 import dotenv from 'dotenv';
@@ -194,284 +194,271 @@ app.options("/survey", (req, res) => {
 
 /**
  * FALLBACK: Mobile app POST /survey without split codes
+ * Responds immediately to avoid webhook timeouts; all external API calls run in background.
  */
 app.post("/survey", async (req, res) => {
     console.log("\n========== FALLBACK /survey HIT ==========");
     console.log("Time:", new Date().toISOString());
-    
+
     const data = req.body;
     if (!data?.feature?.attributes) {
         return res.status(400).json({ success: false, error: "Invalid body" });
     }
-    
+
     const formData = data.feature.attributes;
     console.log("Building:", formData.building_id, "Type:", formData.customer_type);
-    
-    const splitCode = formData.customer_type === "residential" ? "PAYT-RESIDENTIAL" : "PAYT-COMMERCIAL";
-    const userInfo = {
-        fullName: formData.full_name,
-        email: formData?.field_50?.toLowerCase().trim() || "billing@mottainai.africa",
-        phone_number: formData.phone_number,
-    };
-    
-    // Create Zoho invoice with retry logic and failure tracking
-    const quickbookInvoice = await createZohoInvoiceWithRetry(userInfo, formData, { 
-        splitCode,
-        paystackInvoiceId: null // Will be set after Paystack invoice creation
-    });
-    
-    let invoice;
-    
-    const customer = await CustomerData.findOneAndUpdate(
-        { buildingId: formData.building_id },
-        { fullName: userInfo.fullName, email: userInfo.email, phone: userInfo.phone_number, buildingId: formData.building_id },
-        { upsert: true, new: true }
-    );
-    
-    try { invoice = await createInvoice(userInfo, formData, splitCode); } catch (e) {}
-    
-    let savedRecord;
-    try {
-        savedRecord = await saveData({
-            userId: customer?._id || "66212f85df2188147c7a81d7",
-            splitCode, amount: getPrice(formData), quantity: formData.bin_qty_per_pickup * 1,
-            nameBin: getBinType(formData), buildingId: formData.building_id,
-            quickbookInvoices: quickbookInvoice?.invoice?.invoice_id,
-            transcationId: invoice?.id, isMonthly: false,
-        });
-        console.log("✅ Saved:", savedRecord?._id);
-    } catch (err) {
-        console.error("❌ Save failed:", err.message);
-        return res.status(500).json({ success: false, error: err.message });
-    }
-    
-    try { if (invoice) { sendInvoiceEmail(formData, userInfo, invoice); sendInvoiceSMS(formData, userInfo, invoice); } } catch (e) {}
-    
-    try {
-        await FormSubmission.create({
-            formId: formData.objectid || formData.globalid || "unknown",
-            supervisorId: formData.supervisor_id || formData.field_worker_id || "unknown",
-            firstPhoto: formData.photo_before || formData.first_photo || "",
-            customerType: formData.customer_type || "unknown",
-            binType: getBinType(formData), wheelieBinType: formData.wheelie_bin_type || "",
-            wheeliePriceCustom: formData.wheelie_price_custom || "",
-            binQuantity: formData.bin_qty_per_pickup || 0,
-            buildingId: formData.building_id || "unknown",
-            pickUpDate: formData.pickup_date || new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
-            secondPhoto: formData.photo_after || formData.second_photo || "",
-            incidentReport: formData.incident_report || "",
-            userId: customer?._id || "66212f85df2188147c7a81d7",
-        });
-        console.log("✅ FormSubmission saved");
-    } catch (e) {}
-    
-    console.log("========== DONE ==========\n");
-    res.json({ success: true, message: "Pickup submitted", data: { recordId: savedRecord?._id, buildingId: formData.building_id } });
-});
-/**
- * This is the main route for the survey
- * It receives the survey data and creates an invoice
- */
 
+    // ✅ Respond immediately so Survey123 webhook never times out
+    res.json({ success: true, message: "Pickup received", data: { buildingId: formData.building_id, timestamp: new Date().toISOString() } });
+
+    // Process all external API calls in the background
+    setImmediate(async () => {
+        try {
+            const splitCode = formData.customer_type === "residential" ? "PAYT-RESIDENTIAL" : "PAYT-COMMERCIAL";
+            const userInfo = {
+                fullName: formData.full_name,
+                email: formData?.field_50?.toLowerCase().trim() || "billing@mottainai.africa",
+                phone_number: formData.phone_number,
+            };
+
+            const customer = await CustomerData.findOneAndUpdate(
+                { buildingId: formData.building_id },
+                { fullName: userInfo.fullName, email: userInfo.email, phone: userInfo.phone_number, buildingId: formData.building_id },
+                { upsert: true, new: true }
+            );
+
+            // Deduplicate: skip Paystack invoice if one was already created in the last 24h
+            const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+            const recentRecord = await MonthlyBillData.findOne({ buildingId: formData.building_id, createdAt: { $gte: oneDayAgo }, isMonthly: false });
+
+            let invoice = null;
+            if (!recentRecord) {
+                try { invoice = await createInvoice(userInfo, formData, splitCode); }
+                catch (e) { console.error("[fallback /survey] Paystack invoice failed:", e.message); }
+            } else {
+                console.log("[fallback /survey] Skipping duplicate Paystack invoice for", formData.building_id);
+            }
+
+            // Zoho invoice (background, non-blocking)
+            const quickbookInvoice = await createZohoInvoiceWithRetry(userInfo, formData, { splitCode, paystackInvoiceId: invoice?.id || null });
+
+            let savedRecord;
+            try {
+                savedRecord = await saveData({
+                    userId: customer?._id || "66212f85df2188147c7a81d7",
+                    splitCode, amount: getPrice(formData), quantity: formData.bin_qty_per_pickup * 1,
+                    nameBin: getBinType(formData), buildingId: formData.building_id,
+                    quickbookInvoices: quickbookInvoice?.invoice?.invoice_id,
+                    transcationId: invoice?.id, isMonthly: false,
+                });
+                console.log("✅ [fallback /survey] Saved:", savedRecord?._id);
+            } catch (err) {
+                console.error("❌ [fallback /survey] Save failed:", err.message);
+            }
+
+            try { if (invoice) { sendInvoiceEmail(formData, userInfo, invoice); sendInvoiceSMS(formData, userInfo, invoice); } } catch (e) {}
+
+            try {
+                await FormSubmission.create({
+                    formId: formData.objectid || formData.globalid || "unknown",
+                    supervisorId: formData.supervisor_id || formData.field_worker_id || "unknown",
+                    firstPhoto: formData.photo_before || formData.first_photo || "",
+                    customerType: formData.customer_type || "unknown",
+                    binType: getBinType(formData), wheelieBinType: formData.wheelie_bin_type || "",
+                    wheeliePriceCustom: formData.wheelie_price_custom || "",
+                    binQuantity: formData.bin_qty_per_pickup || 0,
+                    buildingId: formData.building_id || "unknown",
+                    pickUpDate: formData.pick_up_date || new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+                    secondPhoto: formData.photo_after || formData.second_photo || "",
+                    incidentReport: formData.incidence_report || "",
+                    userId: customer?._id || "66212f85df2188147c7a81d7",
+                });
+                console.log("✅ [fallback /survey] FormSubmission saved");
+            } catch (e) { console.error("❌ [fallback /survey] FormSubmission save failed:", e.message); }
+
+            console.log("========== [fallback /survey] DONE ==========");
+        } catch (bgErr) {
+            console.error("❌ [fallback /survey] Background processing error:", bgErr.message);
+        }
+    });
+});
+
+/**
+ * Main survey route with split codes (Survey123 webhook target)
+ * Responds immediately to avoid webhook timeouts; all external API calls run in background.
+ */
 app.post("/survey/:splitCodeResidential/:splitCodeCommercial", async (req, res) => {
     console.log("\n========== SURVEY ENDPOINT HIT ==========");
     console.log("Timestamp:", new Date().toISOString());
     console.log("Building ID:", req.body?.feature?.attributes?.building_id);
-    console.log("=== SURVEY ENDPOINT HIT ===");
-    console.log("Request body keys:", Object.keys(req.body));
+
     const data = req.body;
+    if (!data?.feature?.attributes) {
+        return res.status(400).json({ success: false, error: "Invalid body" });
+    }
     const formData = data.feature.attributes;
-    console.log("Form data keys:", Object.keys(formData));
     const splitCodeResidential = req.params.splitCodeResidential;
     const splitCodeCommercial = req.params.splitCodeCommercial;
-    let splitCode = '';
-    if (formData.customer_type === "residential") {
-        splitCode = splitCodeResidential
-    } else {
-        splitCode = splitCodeCommercial;
-    }
+    const splitCode = formData.customer_type === "residential" ? splitCodeResidential : splitCodeCommercial;
 
-    const userInfo = {
-        fullName: formData.full_name,
-        email: formData?.field_50.toLowerCase().trim() || "billing@mottainai.africa",
-        phone_number: formData.phone_number,
-    };
-    
-    // Create Zoho invoice with retry logic and failure tracking
-    const quickbookInvoice = await createZohoInvoiceWithRetry(userInfo, formData, { 
-        splitCode,
-        paystackInvoiceId: null // Will be updated after Paystack invoice creation
-    });
-    
-    let invoice = null;
-
-    const customer = await CustomerData.findOneAndUpdate({ buildingId: formData.building_id }, {
-        fullName: userInfo.fullName,
-        email: userInfo.email,
-        phone: userInfo.phone_number,
-        buildingId: formData.building_id,
-    }, { upsert: true, new: true });
-
-    // Try to create Paystack invoice (don't let it crash the whole request)
-    try {
-        invoice = await createInvoice(userInfo, formData, splitCode);
-    } catch (err) {
-        console.error("Paystack invoice creation failed (continuing anyway):", err.message);
-    }
-
-
-    // **FIXED: Proper async/await and error handling**
-    let savedRecord = null;
-    try {
-        savedRecord = await saveData({
-            userId: customer?._id || "66212f85df2188147c7a81d7",
-            splitCode: splitCode,
-            amount: getPrice(formData),
-            quantity: formData.bin_qty_per_pickup * 1,
-            nameBin: getBinType(formData),
-            buildingId: formData.building_id,
-            quickbookInvoices: quickbookInvoice?.invoice?.invoice_id,
-            transcationId: invoice?.id,
-            isMonthly: false,
-        });
-        console.log("✅ MonthlyBillData saved successfully!");
-        console.log("Record ID:", savedRecord?._id);
-        console.log("Building ID:", savedRecord?.buildingId);
-        console.log("Amount:", savedRecord?.amount);
-    } catch (err) {
-        console.error("❌ ERROR SAVING MonthlyBillData!");
-        console.error("Error message:", err.message);
-        console.error("Error stack:", err.stack);
-        return res.status(500).json({
-            success: false,
-            error: "Failed to save pickup data",
-            message: err.message,
-            timestamp: new Date().toISOString()
-        });
-    }
-
-    // Try to send notifications (don't let them crash the request)
-    try {
-        if (invoice) {
-            sendInvoiceEmail(formData, userInfo, invoice);
-            sendInvoiceSMS(formData, userInfo, invoice);
-        }
-    } catch (err) {
-        console.error("Email/SMS sending failed (continuing anyway):", err.message);
-    }
-
-    // Save pickup record to formsubmissions collection
-    console.log("Attempting to save pickup record...");
-    try {
-        const pickupData = {
-            formId: formData.objectid || formData.globalid || "unknown",
-            supervisorId: formData.supervisor_id || formData.field_worker_id || "unknown",
-            firstPhoto: formData.photo_before || formData.first_photo || "",
-            customerType: formData.customer_type || "unknown",
-            binType: getBinType(formData),
-            wheelieBinType: formData.wheelie_bin_type || "",
-            wheeliePriceCustom: formData.wheelie_price_custom || "",
-            binQuantity: formData.bin_qty_per_pickup || 0,
-            buildingId: formData.building_id || "unknown",
-            pickUpDate: formData.pickup_date || new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
-            secondPhoto: formData.photo_after || formData.second_photo || "",
-            incidentReport: formData.incident_report || "",
-            userId: customer?._id || "66212f85df2188147c7a81d7",
-        };
-        console.log("Pickup data to save:", JSON.stringify(pickupData, null, 2));
-        await FormSubmission.create(pickupData);
-
-        console.log("✅ Pickup record saved to database");
-    } catch (err) {
-        console.error("❌ Error saving pickup record:", err);
-    }
-
-    // **FIXED: Return success confirmation with details**
+    // ✅ Respond immediately so Survey123 webhook never times out
     res.status(200).json({
         success: true,
         message: "Pickup submitted successfully",
-        data: {
-            recordId: savedRecord?._id,
-            buildingId: formData.building_id,
-            timestamp: new Date().toISOString()
-        }
+        data: { buildingId: formData.building_id, timestamp: new Date().toISOString() }
     });
 
+    // Process all external API calls in the background
+    setImmediate(async () => {
+        try {
+            const userInfo = {
+                fullName: formData.full_name,
+                email: formData?.field_50?.toLowerCase().trim() || "billing@mottainai.africa",
+                phone_number: formData.phone_number,
+            };
 
+            const customer = await CustomerData.findOneAndUpdate({ buildingId: formData.building_id }, {
+                fullName: userInfo.fullName,
+                email: userInfo.email,
+                phone: userInfo.phone_number,
+                buildingId: formData.building_id,
+            }, { upsert: true, new: true });
+
+            // Deduplicate: skip Paystack invoice if one was already created in the last 24h
+            const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+            const recentRecord = await MonthlyBillData.findOne({ buildingId: formData.building_id, createdAt: { $gte: oneDayAgo }, isMonthly: false });
+
+            let invoice = null;
+            if (!recentRecord) {
+                try { invoice = await createInvoice(userInfo, formData, splitCode); }
+                catch (err) { console.error("[/survey/:res/:com] Paystack invoice failed:", err.message); }
+            } else {
+                console.log("[/survey/:res/:com] Skipping duplicate Paystack invoice for", formData.building_id);
+            }
+
+            // Zoho invoice (background, non-blocking)
+            const quickbookInvoice = await createZohoInvoiceWithRetry(userInfo, formData, { splitCode, paystackInvoiceId: invoice?.id || null });
+
+            let savedRecord = null;
+            try {
+                savedRecord = await saveData({
+                    userId: customer?._id || "66212f85df2188147c7a81d7",
+                    splitCode,
+                    amount: getPrice(formData),
+                    quantity: formData.bin_qty_per_pickup * 1,
+                    nameBin: getBinType(formData),
+                    buildingId: formData.building_id,
+                    quickbookInvoices: quickbookInvoice?.invoice?.invoice_id,
+                    transcationId: invoice?.id,
+                    isMonthly: false,
+                });
+                console.log("✅ [/survey/:res/:com] MonthlyBillData saved:", savedRecord?._id);
+            } catch (err) {
+                console.error("❌ [/survey/:res/:com] Save failed:", err.message);
+            }
+
+            try {
+                if (invoice) { sendInvoiceEmail(formData, userInfo, invoice); sendInvoiceSMS(formData, userInfo, invoice); }
+            } catch (err) { console.error("[/survey/:res/:com] Email/SMS failed:", err.message); }
+
+            try {
+                await FormSubmission.create({
+                    formId: formData.objectid || formData.globalid || "unknown",
+                    supervisorId: formData.supervisor_id || formData.field_worker_id || "unknown",
+                    firstPhoto: formData.photo_before || formData.first_photo || "",
+                    customerType: formData.customer_type || "unknown",
+                    binType: getBinType(formData),
+                    wheelieBinType: formData.wheelie_bin_type || "",
+                    wheeliePriceCustom: formData.wheelie_price_custom || "",
+                    binQuantity: formData.bin_qty_per_pickup || 0,
+                    buildingId: formData.building_id || "unknown",
+                    pickUpDate: formData.pick_up_date || new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+                    secondPhoto: formData.photo_after || formData.second_photo || "",
+                    incidentReport: formData.incidence_report || "",
+                    userId: customer?._id || "66212f85df2188147c7a81d7",
+                });
+                console.log("✅ [/survey/:res/:com] FormSubmission saved");
+            } catch (err) { console.error("❌ [/survey/:res/:com] FormSubmission save failed:", err.message); }
+
+            console.log("========== [/survey/:res/:com] DONE ==========");
+        } catch (bgErr) {
+            console.error("❌ [/survey/:res/:com] Background processing error:", bgErr.message);
+        }
+    });
 });
 
 /**
- * This is the main route for the survey
- * It receives the survey data and creates an invoice
+ * Monthly survey route with split codes
+ * Responds immediately to avoid webhook timeouts; all processing runs in background.
  */
-
 app.post("/survey/monthly/:splitCodeResidential/:splitCodeCommercial", async (req, res) => {
     const data = req.body;
+    if (!data?.feature?.attributes) {
+        return res.status(400).json({ success: false, error: "Invalid body" });
+    }
     const formData = data.feature.attributes;
-    const splitCodeResidential = req.params.splitCodeResidential;
-    const splitCodeCommercial = req.params.splitCodeCommercial;
-    let splitCode = '';
+    console.log("\n========== MONTHLY SURVEY HIT ==========");
+    console.log("Building:", formData.building_id, "Time:", new Date().toISOString());
 
-    if (formData.customer_type === "residential") {
-        splitCode = splitCodeResidential
-    } else {
-        splitCode = splitCodeCommercial;
-    }
+    // ✅ Respond immediately so Survey123 webhook never times out
+    res.status(200).json({ success: true, message: "Monthly pickup received", data: { buildingId: formData.building_id, timestamp: new Date().toISOString() } });
 
-    const userInfo = {
-        fullName: formData.full_name,
-        email: formData.field_50,
-        phone_number: formData.phone_number,
-    };
+    // Process all work in the background
+    setImmediate(async () => {
+        try {
+            const splitCodeResidential = req.params.splitCodeResidential;
+            const splitCodeCommercial = req.params.splitCodeCommercial;
+            const splitCode = formData.customer_type === "residential" ? splitCodeResidential : splitCodeCommercial;
 
-    const customer = await CustomerData.findOneAndUpdate({ buildingId: formData.building_id }, {
-        fullName: userInfo.fullName,
-        email: userInfo.email,
-        phone: userInfo.phone_number,
-    }, { upsert: true, new: true });
+            const userInfo = {
+                fullName: formData.full_name,
+                email: formData?.field_50?.toLowerCase().trim() || "billing@mottainai.africa",
+                phone_number: formData.phone_number,
+            };
 
-    // const invoice = await createInvoiceZohoBooks(userInfo, formData);
-    saveData({
-        userId: customer?._id || "66212f85df2188147c7a81d7",
-        splitCode: splitCode,
-        amount: getPrice(formData),
-        quantity: formData.bin_qty_per_pickup * 1,
-        nameBin: getBinType(formData),
-        buildingId: formData.building_id,
-        isMonthly: true,
-    })
+            const customer = await CustomerData.findOneAndUpdate({ buildingId: formData.building_id }, {
+                fullName: userInfo.fullName,
+                email: userInfo.email,
+                phone: userInfo.phone_number,
+            }, { upsert: true, new: true });
 
-    sendSmsNotificationMonthly(formData, userInfo, getPrice(formData));
-    sendNotificationMonthly(formData, userInfo, getPrice(formData));
+            await saveData({
+                userId: customer?._id || "66212f85df2188147c7a81d7",
+                splitCode,
+                amount: getPrice(formData),
+                quantity: formData.bin_qty_per_pickup * 1,
+                nameBin: getBinType(formData),
+                buildingId: formData.building_id,
+                isMonthly: true,
+            });
 
-    // Save pickup record to formsubmissions collection
-    console.log("Attempting to save pickup record...");
-    try {
-        const pickupData = {
-            formId: formData.objectid || formData.globalid || "unknown",
-            supervisorId: formData.supervisor_id || formData.field_worker_id || "unknown",
-            firstPhoto: formData.photo_before || formData.first_photo || "",
-            customerType: formData.customer_type || "unknown",
-            binType: getBinType(formData),
-            wheelieBinType: formData.wheelie_bin_type || "",
-            wheeliePriceCustom: formData.wheelie_price_custom || "",
-            binQuantity: formData.bin_qty_per_pickup || 0,
-            buildingId: formData.building_id || "unknown",
-            pickUpDate: formData.pickup_date || new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
-            secondPhoto: formData.photo_after || formData.second_photo || "",
-            incidentReport: formData.incident_report || "",
-            userId: customer?._id || "66212f85df2188147c7a81d7",
-        };
-        console.log("Pickup data to save:", JSON.stringify(pickupData, null, 2));
-        await FormSubmission.create(pickupData);
+            try { sendSmsNotificationMonthly(formData, userInfo, getPrice(formData)); } catch (e) {}
+            try { sendNotificationMonthly(formData, userInfo, getPrice(formData)); } catch (e) {}
 
-        console.log("✅ Monthly pickup record saved to database");
-    } catch (err) {
-        console.error("❌ Error saving monthly pickup record:", err);
-    }
+            try {
+                await FormSubmission.create({
+                    formId: formData.objectid || formData.globalid || "unknown",
+                    supervisorId: formData.supervisor_id || formData.field_worker_id || "unknown",
+                    firstPhoto: formData.photo_before || formData.first_photo || "",
+                    customerType: formData.customer_type || "unknown",
+                    binType: getBinType(formData),
+                    wheelieBinType: formData.wheelie_bin_type || "",
+                    wheeliePriceCustom: formData.wheelie_price_custom || "",
+                    binQuantity: formData.bin_qty_per_pickup || 0,
+                    buildingId: formData.building_id || "unknown",
+                    pickUpDate: formData.pick_up_date || new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+                    secondPhoto: formData.photo_after || formData.second_photo || "",
+                    incidentReport: formData.incidence_report || "",
+                    userId: customer?._id || "66212f85df2188147c7a81d7",
+                });
+                console.log("✅ [monthly] FormSubmission saved");
+            } catch (err) { console.error("❌ [monthly] FormSubmission save failed:", err.message); }
 
-    res.status(200).send("");
-
+            console.log("✅ [monthly] Background processing complete");
+        } catch (bgErr) {
+            console.error("❌ [monthly] Background processing error:", bgErr.message);
+        }
+    });
 });
 
 

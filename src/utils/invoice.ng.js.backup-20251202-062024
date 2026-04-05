@@ -1,0 +1,279 @@
+import axios from "axios";
+import moment from "moment";
+
+// Configuration from environment variables
+const PAYSTACK_SECRET_KEY = process.env.PAYSTACK_SECRET_KEY || "PAYSTACK_SECRET_KEY_REDACTED";
+const VAT_RATE = 0.075; // 7.5% VAT for Nigeria
+
+/**
+ * Get Paystack secret key from environment
+ * @returns {string} Paystack secret key
+ * @throws {Error} If key is not configured
+ */
+const getInvoiceToken = () => {
+    if (!PAYSTACK_SECRET_KEY) {
+        throw new Error('PAYSTACK_SECRET_KEY not configured in environment variables');
+    }
+    return PAYSTACK_SECRET_KEY;
+};
+
+/**
+ * Get a customer from Paystack by email
+ * @param {Object} userInfo - User information
+ * @returns {Promise<Object|null>} Paystack customer or null
+ */
+const getClient = async (userInfo) => {
+    try {
+        const url = `https://api.paystack.co/customer/${encodeURIComponent(userInfo.email)}`;
+        const token = getInvoiceToken();
+        const headers = {
+            Authorization: `Bearer ${token}`,
+        };
+        
+        const response = await axios.get(url, { headers });
+        
+        if (response.status === 200 && response.data.data) {
+            console.log('Found existing Paystack customer:', response.data.data.customer_code);
+            return response.data.data;
+        }
+        
+        return null;
+    } catch (error) {
+        if (error.response?.status === 404) {
+            // Customer not found, this is expected
+            return null;
+        }
+        console.error('Error getting Paystack customer:', error.response?.data || error.message);
+        return null;
+    }
+};
+
+/**
+ * Create a new customer in Paystack
+ * @param {Object} userInfo - User information
+ * @returns {Promise<Object|null>} Created Paystack customer or null
+ */
+const createClient = async (userInfo) => {
+    try {
+        const url = "https://api.paystack.co/customer";
+        const token = getInvoiceToken();
+        const headers = {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json'
+        };
+        
+        // Better name splitting logic
+        const nameParts = userInfo.fullName.trim().split(/\s+/);
+        const firstName = nameParts[0] || userInfo.fullName;
+        const lastName = nameParts.slice(1).join(' ') || userInfo.fullName;
+        
+        const data = {
+            first_name: firstName,
+            last_name: lastName,
+            email: userInfo.email,
+            phone: userInfo.phone_number,
+        };
+        
+        const response = await axios.post(url, data, { headers });
+        console.log('Paystack customer created:', response.data.data.customer_code);
+        return response.data.data;
+    } catch (error) {
+        console.error('Error creating Paystack customer:', error.response?.data || error.message);
+        return null;
+    }
+};
+
+/**
+ * Validate split code format
+ * @param {string} splitCode - Split code to validate
+ * @returns {boolean} True if valid
+ */
+const validateSplitCode = (splitCode) => {
+    // Paystack split codes start with "SPL_"
+    return splitCode && typeof splitCode === 'string' && splitCode.startsWith('SPL_');
+};
+
+/**
+ * Create a pay-as-you-go invoice in Paystack
+ * @param {Object} user - User information
+ * @param {Object} formData - Form data from Survey123
+ * @param {string} splitCode - Paystack split code
+ * @returns {Promise<Object|null>} Created invoice or null
+ */
+const createInvoice = async (user, formData, splitCode) => {
+    try {
+        const url = "https://api.paystack.co/paymentrequest";
+        const token = getInvoiceToken();
+        
+        let client = await getClient(user);
+        
+        if (!client) {
+            client = await createClient(user);
+            if (!client) {
+                throw new Error('Failed to create Paystack customer');
+            }
+        }
+        
+        const perUnitPrice = getPrice(formData);
+        const quantity = formData.bin_qty_per_pickup * 1;
+        const subtotal = perUnitPrice * quantity;
+        const vatAmount = subtotal * VAT_RATE;
+        
+        const headers = {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json'
+        };
+        
+        let data = {
+            description: `Waste Disposal Service - Building ID: ${formData.building_id}`,
+            line_items: [
+                { 
+                    name: getBinType(formData), 
+                    amount: perUnitPrice * 100, // Convert to kobo
+                    quantity: quantity
+                },
+            ],
+            tax: [
+                {
+                    name: "VAT",
+                    amount: Math.round(vatAmount * 100) // Convert to kobo
+                }
+            ],
+            customer: client.customer_code,
+            send_notification: false, // We handle notifications separately
+            due_date: moment().add(2, "days").format("YYYY-MM-DD")
+        };
+        
+        // Add split code if provided and valid
+        if (splitCode && validateSplitCode(splitCode)) {
+            data.split_code = splitCode;
+            console.log('Using split code:', splitCode);
+        } else if (splitCode) {
+            console.warn('Invalid split code format:', splitCode);
+        }
+        
+        const response = await axios.post(url, data, { headers });
+        console.log('Paystack invoice created:', response.data.data.id);
+        return response.data.data;
+    } catch (error) {
+        console.error('Error creating Paystack invoice:', error.response?.data || error.message);
+        return null;
+    }
+};
+
+/**
+ * Create a monthly invoice in Paystack
+ * @param {Object} user - User information
+ * @param {Array} items - Line items for the invoice
+ * @param {string} building_id - Building ID
+ * @param {string} splitCode - Paystack split code
+ * @returns {Promise<Object|null>} Created invoice or null
+ */
+const createMonthlyInvoice = async (user, items, building_id, splitCode) => {
+    try {
+        const url = "https://api.paystack.co/paymentrequest";
+        const token = getInvoiceToken();
+        
+        let client = await getClient(user);
+        
+        if (!client) {
+            client = await createClient(user);
+            if (!client) {
+                throw new Error('Failed to create Paystack customer');
+            }
+        }
+        
+        // Calculate total amount from items (items should already be in kobo)
+        const totalAmount = items.reduce((acc, item) => {
+            return acc + (item.amount * item.quantity);
+        }, 0);
+        
+        // VAT is calculated on the total in kobo, result is in kobo
+        const totalVatTax = Math.round(totalAmount * VAT_RATE);
+        
+        console.log('Monthly invoice total (kobo):', totalAmount);
+        console.log('Monthly invoice VAT (kobo):', totalVatTax);
+        
+        const headers = {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json'
+        };
+        
+        let data = {
+            description: `Monthly Waste Disposal Service - Building ID: ${building_id}`,
+            line_items: items,
+            tax: [
+                {
+                    name: "VAT",
+                    amount: totalVatTax
+                }
+            ],
+            customer: client.customer_code,
+            send_notification: false,
+            due_date: moment().add(2, "days").format("YYYY-MM-DD")
+        };
+        
+        // Add split code if provided and valid
+        if (splitCode && validateSplitCode(splitCode)) {
+            data.split_code = splitCode;
+            console.log('Using split code for monthly invoice:', splitCode);
+        } else if (splitCode) {
+            console.warn('Invalid split code format for monthly invoice:', splitCode);
+        }
+        
+        const response = await axios.post(url, data, { headers });
+        console.log('Paystack monthly invoice created:', response.data.data.id);
+        return response.data.data;
+    } catch (error) {
+        console.error('Error creating Paystack monthly invoice:', error.response?.data || error.message);
+        return null;
+    }
+};
+
+/**
+ * Get price from form data
+ * @param {Object} formData - Form data
+ * @returns {number} Price in Naira
+ */
+const getPrice = (formData) => {
+    const priceFields = [
+        'low_residential_price',
+        'medium_residential_price',
+        'high_residential_price',
+        'wheelie_bin_price',
+        '_1100_litre_mammoth_price',
+        '_6cbm_skip_bin_price',
+        '_10_cbm_skip_bin_price',
+        '_18_cbm_dino_bin_price',
+        '_27_cbm_compactor_price'
+    ];
+    
+    for (const field of priceFields) {
+        const price = formData[field];
+        if (price && typeof price === 'number' && price > 0) {
+            return price;
+        }
+    }
+    
+    console.error('No valid price found in form data:', formData);
+    throw new Error('Invalid form data: no price specified');
+};
+
+/**
+ * Get bin type from form data
+ * @param {Object} formData - Form data
+ * @returns {string} Bin type
+ */
+const getBinType = (formData) => {
+    return formData.bin_type || formData.socio_class || "Recycling Bin";
+};
+
+export { 
+    createInvoice, 
+    getPrice, 
+    getBinType, 
+    createMonthlyInvoice,
+    getClient,
+    createClient,
+    validateSplitCode
+};

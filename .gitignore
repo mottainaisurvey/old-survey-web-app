@@ -1,6 +1,10 @@
 /node_modules
+node_modules/
+
 # Environment variables (contains secrets)
 .env
+.env.local
+.env.production
 .env.backup.*
 *.backup.*
 
@@ -10,6 +14,35 @@
 # Backup files
 server.js.backup*
 *.backup
+*.bak
+*.bak.*
+*.broken-*
+*.tar.gz
 
-# Uploads
+# Uploads (field officer photos)
 uploads/
+public/assets/uploads/
+
+# SSL certificates (private keys - NEVER commit)
+*.key
+*.cert
+*.pem
+
+# Large data export files
+*.xlsx
+*.geojson
+FAILED_INVOICES_*
+Mobile_App_Pickup_Layer*
+
+# Logs
+*.log
+backfill.log
+lasika06-cleanup.log
+
+# Python cache
+__pycache__/
+*.pyc
+
+# OS files
+.DS_Store
+Thumbs.db

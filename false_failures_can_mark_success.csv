@@ -1,0 +1,6 @@
+buildingId,createdAt,status,retryCount,errorMessage,BuildingID,CompanyCode,LotCode,WasCreated
+29552 OYSISW12 117,2025-11-28 12:33:30.641000+00:00,completed,4,No Zoho token found. Please authorize the application at /zoho/authorize,29552,OYSISW12,117,True
+15355 OYSISW09 060,2025-11-30 07:34:20.872000+00:00,completed,5,Request failed with status code 400,15355,OYSISW09,060,True
+40180 OYSISW04 223,2025-12-01 12:15:18.360000+00:00,completed,5,Request failed with status code 400,40180,OYSISW04,223,True
+15355 OYSISW09 060,2025-12-01 16:26:49.340000+00:00,completed,4,Zoho token refresh failed. Manual reauthorization required at /zoho/authorize,15355,OYSISW09,060,True
+40180 OYSISW04 223,2025-12-01 16:35:46.885000+00:00,completed,4,Zoho token refresh failed. Manual reauthorization required at /zoho/authorize,40180,OYSISW04,223,True

@@ -1,6 +1,6 @@
 import jwt from 'jsonwebtoken';
 
-const secret = 'sjdhasjkdhaskj';
+const secret = process.env.JWT_SECRET || 'mottainai-secret-key-change-in-production';
 
 const createJwtToken = (user) => {
     const token = jwt.sign({

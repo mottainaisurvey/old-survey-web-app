@@ -11,7 +11,7 @@ const formSubmissionSchema = new mongoose.Schema({
     },
     firstPhoto: {
         type: String,
-        required: true
+        default: ""
     },
     customerType: {
         type: String,
@@ -41,7 +41,7 @@ const formSubmissionSchema = new mongoose.Schema({
     },
     secondPhoto: {
         type: String,
-        required: true
+        default: ""
     },
     incidentReport: {
         type: String,

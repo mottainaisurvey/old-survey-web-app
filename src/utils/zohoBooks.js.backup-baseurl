@@ -1,0 +1,564 @@
+import axios from "axios";
+import ZohoToken from "../Models/zohoToken.js";
+import moment from "moment";
+
+// Configuration from environment variables
+const ZOHO_CLIENT_ID = process.env.ZOHO_CLIENT_ID;
+const ZOHO_CLIENT_SECRET = process.env.ZOHO_CLIENT_SECRET;
+// ZOHO_ORGANIZATION_ID read dynamically to support both server and scripts
+const ZOHO_REDIRECT_URI = process.env.ZOHO_REDIRECT_URI;
+// ZOHO_BASE_URL read dynamically to support both server and scripts
+
+/**
+ * Get a valid access token, refreshing if necessary
+ * @returns {Promise<string>} Valid access token
+ */
+const getAccessToken = async () => {
+    try {
+        // Get the most recent token from database
+        const tokenRecord = await ZohoToken.findOne().sort({ createdAt: -1 });
+        
+        if (!tokenRecord) {
+            throw new Error('No Zoho token found. Please authorize the application at /zoho/authorize');
+        }
+        
+        // Check if token is expired (with 5-minute buffer)
+        const expiresAt = new Date(tokenRecord.createdAt.getTime() + (tokenRecord.expires_in - 300) * 1000);
+        const now = new Date();
+        
+        if (now < expiresAt) {
+            // Token still valid
+            console.log('Using existing Zoho token');
+            return tokenRecord.access_token;
+        }
+        
+        // Token expired, refresh it
+        console.log('Zoho token expired, refreshing...');
+        return await refreshAccessToken(tokenRecord.refresh_token);
+    } catch (error) {
+        console.error('Error getting Zoho access token:', error);
+        throw error;
+    }
+};
+
+/**
+ * Refresh the access token using refresh token
+ * @param {string} refreshToken - The refresh token
+ * @returns {Promise<string>} New access token
+ */
+const refreshAccessToken = async (refreshToken) => {
+    try {
+        const url = `https://accounts.zoho.com/oauth/v2/token`;
+        const params = new URLSearchParams({
+            grant_type: 'refresh_token',
+            client_id: ZOHO_CLIENT_ID,
+            client_secret: ZOHO_CLIENT_SECRET,
+            refresh_token: refreshToken
+        });
+        
+        const response = await axios.post(url, params, {
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded'
+            }
+        });
+        
+        // Save new token to database
+        const newToken = await ZohoToken.create({
+            access_token: response.data.access_token,
+            refresh_token: refreshToken, // Reuse refresh token
+            expires_in: response.data.expires_in || 3600,
+            token_type: response.data.token_type || 'Bearer',
+            createdAt: new Date()
+        });
+        
+        console.log('Zoho token refreshed successfully');
+        return newToken.access_token;
+    } catch (error) {
+        console.error('Failed to refresh Zoho token:', error.response?.data || error.message);
+        
+        // If refresh fails, notify admin that reauthorization is needed
+        // TODO: Send email/notification to admin
+        throw new Error('Zoho token refresh failed. Manual reauthorization required at /zoho/authorize');
+    }
+};
+
+/**
+ * Get headers for Zoho API requests
+ * @returns {Promise<Object>} Headers object
+ */
+const getHeaders = async () => {
+    const accessToken = await getAccessToken();
+    return {
+        "Authorization": `Zoho-oauthtoken ${accessToken}`,
+        "Content-Type": "application/json"
+    };
+};
+
+/**
+ * Get customer label (R1, R2, B1, B2, etc.) for multiple customers in same building
+ * @param {string} buildingId - Building ID
+ * @param {string} customerType - Customer type (residential/business)
+ * @param {string} email - Customer email (to identify existing customer)
+ * @returns {Promise<string>} Customer label (e.g., "R1", "B1")
+ */
+const getCustomerLabel = async (buildingId, customerType, email) => {
+    try {
+        const headers = await getHeaders();
+        
+        // Search for all customers with the same building ID
+        const searchUrl = `${ZOHO_BASE_URL}/contacts?organization_id=${process.env.ZOHO_ORGANIZATION_ID}`;
+        const response = await axios.get(searchUrl, { headers });
+        
+        const allContacts = response.data.contacts || [];
+        
+        // Filter contacts with the same building ID
+        const sameBuildingContacts = allContacts.filter(contact => {
+            return contact.notes && contact.notes.includes(`Building ID: ${buildingId}`);
+        });
+        
+        // Determine prefix based on customer type
+        const isResidential = customerType && (
+            customerType.toLowerCase() === 'residential' ||
+            customerType.toLowerCase().includes('residential')
+        );
+        const prefix = isResidential ? 'R' : 'B';
+        
+        // Check if this customer already has a label
+        const existingCustomer = sameBuildingContacts.find(contact => 
+            contact.email === email
+        );
+        
+        if (existingCustomer && existingCustomer.contact_name) {
+            // Extract existing label from contact name
+            const labelMatch = existingCustomer.contact_name.match(/-(R|B)(\d+)\)$/);
+            if (labelMatch) {
+                return `${labelMatch[1]}${labelMatch[2]}`; // Return existing label
+            }
+        }
+        
+        // Find the highest number for this prefix
+        let maxNumber = 0;
+        sameBuildingContacts.forEach(contact => {
+            if (contact.contact_name) {
+                const match = contact.contact_name.match(new RegExp(`-${prefix}(\\d+)\\)$`));
+                if (match) {
+                    const num = parseInt(match[1]);
+                    if (num > maxNumber) {
+                        maxNumber = num;
+                    }
+                }
+            }
+        });
+        
+        // Return next number
+        return `${prefix}${maxNumber + 1}`;
+    } catch (error) {
+        console.error('Error getting customer label:', error.message);
+        // Default to R1 or B1 if error
+        const isResidential = customerType && (
+            customerType.toLowerCase() === 'residential' ||
+            customerType.toLowerCase().includes('residential')
+        );
+        return isResidential ? 'R1' : 'B1';
+    }
+};
+
+/**
+ * Find or create a customer in Zoho Books
+ * @param {Object} userInfo - User information
+ * @param {Object} formData - Form data from Survey123
+ * @returns {Promise<Object>} Zoho Books contact
+ */
+const findOrCreateCustomer = async (userInfo, formData) => {
+    try {
+        const headers = await getHeaders();
+        
+        // Search for customer by email
+        const searchUrl = `${ZOHO_BASE_URL}/contacts?organization_id=${process.env.ZOHO_ORGANIZATION_ID}&email=${encodeURIComponent(userInfo.email)}`;
+        
+        const searchResponse = await axios.get(searchUrl, { headers });
+        
+        if (searchResponse.data.contacts && searchResponse.data.contacts.length > 0) {
+            // Customer exists, update customer type and details dynamically
+            const existingContact = searchResponse.data.contacts[0];
+            console.log('Found existing Zoho customer:', existingContact.contact_id);
+            
+            // Always update customer to ensure customer_type is current
+            if (formData && formData.customer_type) {
+                return await updateCustomer(existingContact.contact_id, userInfo, formData, existingContact);
+            }
+            
+            // If no form data, return existing contact
+            return existingContact;
+        }
+        
+        // Customer doesn't exist, create new
+        console.log('Creating new Zoho customer');
+        return await createCustomer(userInfo, formData);
+    } catch (error) {
+        console.error('Error finding/creating Zoho customer:', error.response?.data || error.message);
+        throw error;
+    }
+};
+
+/**
+ * Create a new customer in Zoho Books
+ * @param {Object} userInfo - User information
+ * @param {Object} formData - Form data from Survey123
+ * @returns {Promise<Object>} Created Zoho Books contact
+ */
+const createCustomer = async (userInfo, formData) => {
+    try {
+        const headers = await getHeaders();
+        const url = `${ZOHO_BASE_URL}/contacts?organization_id=${process.env.ZOHO_ORGANIZATION_ID}`;
+        
+        // Map customer type to Zoho's expected values
+        // Residential/PAYT-Residential → "customer" (individual)
+        // Business/PAYT-Business/Monthly → "business"
+        const customerType = formData?.customer_type;
+        const isResidential = customerType && (
+            customerType.toLowerCase() === 'residential' ||
+            customerType.toLowerCase().includes('residential')
+        );
+        const zohoContactType = isResidential ? "customer" : "business";
+        
+        // Get customer label for multiple customers in same building
+        const label = formData?.building_id 
+            ? await getCustomerLabel(formData.building_id, customerType, userInfo.email)
+            : null;
+        
+        // Include building ID and label in contact name for easy identification
+        const contactName = formData?.building_id 
+            ? `${userInfo.fullName} (${formData.building_id}-${label})`
+            : userInfo.fullName;
+        
+        const data = {
+            "contact_name": contactName,
+            "company_name": formData?.company_name || "",
+            "contact_type": zohoContactType,
+            "email": userInfo.email,
+            "mobile": userInfo.phone_number,
+            "billing_address": {
+                "attention": userInfo.fullName,
+                "address": formData?.address || "",
+                "street2": formData?.street2 || "",
+                "city": formData?.city || "",
+                "state": formData?.state || "",
+                "country": "Nigeria",
+                "zip": formData?.zip || ""
+            },
+            "notes": `Building ID: ${formData?.building_id || 'N/A'}`,
+        };
+        
+        const response = await axios.post(url, data, { headers });
+        console.log('Zoho customer created:', response.data.contact.contact_id);
+        return response.data.contact;
+    } catch (error) {
+        console.error('Error creating Zoho customer:', error.response?.data || error.message);
+        throw error;
+    }
+};
+
+/**
+ * Update an existing customer in Zoho Books
+ * @param {string} contactId - Zoho contact ID
+ * @param {Object} userInfo - User information
+ * @param {Object} formData - Form data from Survey123
+ * @param {Object} existingContact - Existing contact data
+ * @returns {Promise<Object>} Updated Zoho Books contact
+ */
+const updateCustomer = async (contactId, userInfo, formData, existingContact) => {
+    try {
+        const headers = await getHeaders();
+        const url = `${ZOHO_BASE_URL}/contacts/${contactId}?organization_id=${process.env.ZOHO_ORGANIZATION_ID}`;
+        
+        // Preserve existing billing address and merge with new data
+        const existingBillingAddress = existingContact.billing_address || {};
+        
+        // Map customer type to Zoho's expected values
+        const formCustomerType = formData?.customer_type;
+        const isResidential = formCustomerType && (
+            formCustomerType.toLowerCase() === 'residential' ||
+            formCustomerType.toLowerCase().includes('residential')
+        );
+        const customerType = isResidential ? "customer" : "business";
+        
+        // Get customer label for multiple customers in same building
+        const label = formData?.building_id 
+            ? await getCustomerLabel(formData.building_id, formCustomerType, userInfo.email)
+            : null;
+        
+        // Include building ID and label in contact name for easy identification
+        const contactName = formData?.building_id 
+            ? `${userInfo.fullName} (${formData.building_id}-${label})`
+            : userInfo.fullName;
+        
+        const data = {
+            "contact_name": contactName,
+            "contact_type": customerType, // FIXED: Dynamically set based on customer_type
+            "company_name": formData?.company_name || existingContact.company_name || "",
+            "email": userInfo.email,
+            "mobile": userInfo.phone_number,
+            "billing_address": {
+                "attention": userInfo.fullName,
+                // Preserve existing address fields, only update if new data provided
+                "address": formData?.address || existingBillingAddress.address || "",
+                "street2": formData?.street2 || existingBillingAddress.street2 || "",
+                "city": formData?.city || existingBillingAddress.city || "",
+                "state": formData?.state || existingBillingAddress.state || "",
+                "country": existingBillingAddress.country || "Nigeria",
+                "zip": formData?.zip || existingBillingAddress.zip || "",
+                "phone": userInfo.phone_number,
+                "fax": existingBillingAddress.fax || ""
+            },
+            // Update notes only if building_id is provided
+            "notes": formData?.building_id 
+                ? `Building ID: ${formData.building_id} | Customer Type: ${formData.customer_type}` 
+                : existingContact.notes || ""
+        };
+        
+        const response = await axios.put(url, data, { headers });
+        console.log(`Zoho customer updated: ${contactId} | Type: ${customerType}`);
+        return response.data.contact;
+    } catch (error) {
+        console.error('Error updating Zoho customer:', error.response?.data || error.message);
+        // If update fails, return existing contact to prevent blocking invoice creation
+        console.warn('Returning existing contact due to update failure');
+        return existingContact;
+    }
+};
+
+/**
+ * Get Zoho item ID by name
+ * @param {string} name - Item name
+ * @returns {string} Zoho item ID
+ */
+const getItemId = (name) => {
+    // TODO: Move this to database for easier management
+    const itemMapping = {
+        "240 LITRE WHEELIE BIN": "5300119000000244105",
+        "MAMMOTH (1100 LITRE)": "5300119000000244114",
+        "6CBM SKIP BIN": "5300119000000244123",
+        "10 CBM SKIP BIN": "5300119000000244132",
+        "18 CBM DINO BIN_": "5300119000000244149",
+        "27 CBM COMPACTOR_": "5300119000000244158"
+    };
+    
+    return itemMapping[name] || "5300119000000095001"; // Default item
+};
+
+/**
+ * Create an invoice in Zoho Books
+ * @param {Object} userInfo - User information
+ * @param {Object} formData - Form data from Survey123
+ * @returns {Promise<Object>} Created invoice
+ */
+const createInvoiceZohoBooks = async (userInfo, formData) => {
+    try {
+        const customer = await findOrCreateCustomer(userInfo, formData);
+        const headers = await getHeaders();
+        const url = `${ZOHO_BASE_URL}/invoices?organization_id=${process.env.ZOHO_ORGANIZATION_ID}`;
+        
+        const data = {
+            "customer_id": customer.contact_id,
+            "line_items": [
+                {
+                    "item_id": getItemId(formData.bin_type),
+                    "rate": getPrice(formData),
+                    "quantity": formData.bin_qty_per_pickup * 1,
+                    "tax_id": "5300119000000086190" // TODO: Move to config
+                }
+            ],
+            "due_date": moment().add(2, "days").format("YYYY-MM-DD"),
+            "reference_number": formData.building_id,
+            "notes": `Waste disposal service for Building ID: ${formData.building_id}`
+        };
+        
+        const response = await axios.post(url, data, { headers });
+        console.log('Zoho invoice created:', response.data.invoice.invoice_id);
+        return response.data;
+    } catch (error) {
+        console.error('Error creating Zoho invoice:', error.response?.data || error.message);
+        throw error;
+    }
+};
+
+/**
+ * Get customer's outstanding balance from unpaid invoices
+ * @param {string} customerId - Zoho customer ID
+ * @returns {Promise<number>} Outstanding balance
+ */
+const getCustomerOutstandingBalance = async (customerId) => {
+    try {
+        const headers = await getHeaders();
+        const url = `${ZOHO_BASE_URL}/invoices?organization_id=${process.env.ZOHO_ORGANIZATION_ID}&customer_id=${customerId}&status=unpaid`;
+        
+        const response = await axios.get(url, { headers });
+        const unpaidInvoices = response.data.invoices || [];
+        
+        const totalOutstanding = unpaidInvoices.reduce((sum, invoice) => {
+            return sum + (invoice.balance || 0);
+        }, 0);
+        
+        console.log(`Customer ${customerId} outstanding balance: ${totalOutstanding}`);
+        return totalOutstanding;
+    } catch (error) {
+        console.error('Error getting outstanding balance:', error.response?.data || error.message);
+        return 0; // Return 0 if error to prevent blocking invoice creation
+    }
+};
+
+/**
+ * Create a monthly invoice in Zoho Books with outstanding balance tracking
+ * @param {Object} userInfo - User information
+ * @param {Array} items - Line items for the invoice
+ * @param {string} buildingId - Building ID
+ * @param {Object} addressData - Customer address data
+ * @returns {Promise<Object>} Created invoice
+ */
+const createMonthlyInvoiceZoho = async (userInfo, items, buildingId, addressData = {}) => {
+    try {
+        // Pass address data to preserve customer address
+        const formData = {
+            building_id: buildingId,
+            address: addressData.address || '',
+            city: addressData.city || '',
+            state: addressData.state || '',
+            customer_type: addressData.customer_type || 'monthly'
+        };
+        
+        const customer = await findOrCreateCustomer(userInfo, formData);
+        
+        // Get outstanding balance from previous unpaid invoices
+        const outstandingBalance = await getCustomerOutstandingBalance(customer.contact_id);
+        
+        const headers = await getHeaders();
+        const url = `${ZOHO_BASE_URL}/invoices?organization_id=${process.env.ZOHO_ORGANIZATION_ID}`;
+        
+        // Add "Brought Forward" line item if there's outstanding balance
+        const lineItems = [...items];
+        if (outstandingBalance > 0) {
+            lineItems.unshift({
+                name: 'Balance Brought Forward',
+                description: 'Outstanding balance from previous invoices',
+                quantity: 1,
+                rate: outstandingBalance
+            });
+        }
+        
+        const data = {
+            "customer_id": customer.contact_id,
+            "line_items": lineItems,
+            "due_date": moment().add(2, "days").format("YYYY-MM-DD"),
+            "reference_number": buildingId,
+            "notes": outstandingBalance > 0 
+                ? `Monthly waste disposal service for Building ID: ${buildingId}\n\nPrevious Outstanding Balance: ₦${outstandingBalance.toFixed(2)}\nPlease settle all outstanding amounts.`
+                : `Monthly waste disposal service for Building ID: ${buildingId}`
+        };
+        
+        const response = await axios.post(url, data, { headers });
+        console.log('Zoho monthly invoice created:', response.data.invoice.invoice_id);
+        console.log(`Outstanding balance included: ₦${outstandingBalance.toFixed(2)}`);
+        return response.data;
+    } catch (error) {
+        console.error('Error creating Zoho monthly invoice:', error.response?.data || error.message);
+        throw error;
+    }
+};
+
+/**
+ * Get invoice by ID from Zoho Books
+ * @param {string} invoiceId - Zoho invoice ID
+ * @returns {Promise<Object>} Invoice object
+ */
+const getInvoiceById = async (invoiceId) => {
+    try {
+        const headers = await getHeaders();
+        const url = `${ZOHO_BASE_URL}/invoices/${invoiceId}?organization_id=${process.env.ZOHO_ORGANIZATION_ID}`;
+        
+        const response = await axios.get(url, { headers });
+        return response.data.invoice;
+    } catch (error) {
+        console.error('Error getting Zoho invoice:', error.response?.data || error.message);
+        throw error;
+    }
+};
+
+/**
+ * Record a payment for an invoice in Zoho Books
+ * @param {string} invoiceId - Zoho invoice ID
+ * @param {string} paystackTransactionId - Paystack transaction ID
+ * @returns {Promise<Object>} Payment record
+ */
+const payInvoiceAmount = async (invoiceId, paystackTransactionId = null) => {
+    try {
+        const invoice = await getInvoiceById(invoiceId);
+        const headers = await getHeaders();
+        const url = `${ZOHO_BASE_URL}/customerpayments?organization_id=${process.env.ZOHO_ORGANIZATION_ID}`;
+        
+        const data = {
+            "customer_id": invoice.customer_id,
+            "payment_mode": "Credit Card",
+            "amount": invoice.total,
+            "date": moment().format("YYYY-MM-DD"),
+            "reference_number": paystackTransactionId || "",
+            "invoices": [
+                {
+                    "invoice_id": invoiceId,
+                    "amount_applied": invoice.total
+                }
+            ]
+        };
+        
+        const response = await axios.post(url, data, { headers });
+        console.log('Payment recorded in Zoho:', response.data.payment.payment_id);
+        return response.data;
+    } catch (error) {
+        console.error('Error recording payment in Zoho:', error.response?.data || error.message);
+        throw error;
+    }
+};
+
+/**
+ * Helper function to get price from form data
+ * @param {Object} formData - Form data
+ * @returns {number} Price
+ */
+const getPrice = (formData) => {
+    const priceFields = [
+        'low_residential_price',
+        'medium_residential_price',
+        'high_residential_price',
+        'wheelie_bin_price',
+        '_1100_litre_mammoth_price',
+        '_6cbm_skip_bin_price',
+        '_10_cbm_skip_bin_price',
+        '_18_cbm_dino_bin_price',
+        '_27_cbm_compactor_price'
+    ];
+    
+    for (const field of priceFields) {
+        const price = formData[field];
+        if (price && typeof price === 'number' && price > 0) {
+            return price;
+        }
+    }
+    
+    console.error('No valid price found in form data');
+    return 0;
+};
+
+export {
+    getAccessToken,
+    refreshAccessToken,
+    findOrCreateCustomer,
+    createCustomer,
+    updateCustomer,
+    createInvoiceZohoBooks,
+    createMonthlyInvoiceZoho,
+    getCustomerOutstandingBalance,
+    getInvoiceById,
+    payInvoiceAmount,
+    getItemId,
+    getPrice
+};
