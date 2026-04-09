@@ -1428,7 +1428,7 @@ app.post('/api/v1/customer/synchronize', (req, res) => customerSynchronizeHandle
  * to avoid overwhelming the ArcGIS service.
  */
 const ARCGIS_FOOTPRINT_URL =
-    'https://services3.arcgis.com/VYBpf26AGQNwssLH/arcgis/rest/services/New_Footprints_gdb_b1422/FeatureServer/0';
+    'https://services3.arcgis.com/VYBpf26AGQNwssLH/arcgis/rest/services/Nigeria_Building_Footprints/FeatureServer/0';
 
 app.post('/api/v1/customer/triggerGeoBackfill', async (req, res) => {
     console.log('\n========== POST /api/v1/customer/triggerGeoBackfill ==========');

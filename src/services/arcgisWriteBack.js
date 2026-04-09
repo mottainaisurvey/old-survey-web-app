@@ -24,7 +24,7 @@ const TOKEN_URL = 'https://www.arcgis.com/sharing/rest/generateToken';
 
 // Layer endpoints
 const POLYGON_LAYER_URL =
-  'https://services3.arcgis.com/VYBpf26AGQNwssLH/arcgis/rest/services/New_Footprints_gdb_b1422/FeatureServer/0';
+  'https://services3.arcgis.com/VYBpf26AGQNwssLH/arcgis/rest/services/Nigeria_Building_Footprints/FeatureServer/0';
 const CUSTOMER_LAYER_URL =
   'https://services3.arcgis.com/VYBpf26AGQNwssLH/arcgis/rest/services/Customer_Layer_gdb/FeatureServer/0';
 

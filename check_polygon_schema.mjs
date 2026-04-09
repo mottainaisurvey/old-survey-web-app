@@ -8,7 +8,7 @@ import fetch from 'node-fetch';
 const TOKEN_URL = 'https://www.arcgis.com/sharing/rest/generateToken';
 const USERNAME  = 'mottainai';
 const PASSWORD  = 'MottainaI(2025)_Recycling@?';
-const POLYGON_URL = 'https://services3.arcgis.com/VYBpf26AGQNwssLH/arcgis/rest/services/New_Footprints_gdb_b1422/FeatureServer/0';
+const POLYGON_URL = 'https://services3.arcgis.com/VYBpf26AGQNwssLH/arcgis/rest/services/Nigeria_Building_Footprints/FeatureServer/0';
 const CUSTOMER_URL = 'https://services3.arcgis.com/VYBpf26AGQNwssLH/arcgis/rest/services/Customer_Layer_gdb/FeatureServer/0';
 
 async function post(url, params) {

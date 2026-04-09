@@ -447,3 +447,46 @@ For questions about this release:
 ---
 
 **End of Changelog**
+
+---
+
+## [2026-04-09] — ArcGIS Building Footprint Layer Migration
+
+### Summary
+Completed the migration from the retired `New_Footprints_gdb_b1422` layer to the new `Nigeria_Building_Footprints` layer across all ArcGIS web maps, Survey123 forms, and server-side code. This fixes the broken `building_id` pulldata function that supervisors reported after the layer replacement.
+
+### Changed
+
+**ArcGIS Web Maps (7 maps re-pointed):**
+- `Customer_RegMap` — layer re-pointed to `Nigeria_Building_Footprints` + yellow renderer applied
+- `Service Delivery Map` — layer re-pointed to `Nigeria_Building_Footprints` + yellow renderer applied
+- `e-Registration map` — layer re-pointed to `Nigeria_Building_Footprints` + yellow renderer applied
+- `Mottainai e-Registration` — replaced `New_Footprints_gdb_view` with `Nigeria_Building_Footprints` + yellow renderer
+- `New Reg_e-form` — replaced `New_Footprints_gdb_view` with `Nigeria_Building_Footprints` + yellow renderer
+- `Customer_Enlistment Map` — layer re-pointed to `Nigeria_Building_Footprints` + yellow renderer applied
+- `Property Tag Map` — layer re-pointed to `Nigeria_Building_Footprints` + yellow renderer applied
+
+**Survey123 Forms (32 forms updated):**
+- Updated all `pulldata("@layer")` functions to reference `Nigeria_Building_Footprints` for direct fields (`building_id`, `address`, `first_name`)
+- Added `Customer_Layer_gdb` queries for customer fields (`socio_economic_groups`, `cust_phone`, `customer_email`, `Zone`) using the one-to-many relationship class via `building_id` filter key
+
+**Server Codebase:**
+- `server.js` — Updated `ARCGIS_FOOTPRINT_URL` constant from `New_Footprints_gdb_b1422` to `Nigeria_Building_Footprints`
+- `src/services/arcgisWriteBack.js` — Updated `POLYGON_LAYER_URL` constant
+- `arcgisBackfill.mjs`, `arcgis_backfill.mjs`, `check_polygon_schema.mjs`, `cleanup_correct.mjs`, `cleanup_test_buildings.mjs` — Updated `POLYGON_LAYER_URL` constants
+
+### Added
+- `scripts/arcgis-migration/` — Migration scripts and documentation for the layer replacement
+  - `repoint_webmaps.py` — Re-points web maps from old layer to Nigeria_Building_Footprints
+  - `fix_webmap_renderers.py` — Adds yellow fill renderer to Nigeria_Building_Footprints in web maps
+  - `fix_forms_pulldata.py` — Updates Survey123 form pulldata URLs and adds Customer_Layer_gdb queries
+  - `README.md` — Full documentation of the migration
+
+### Fixed
+- Supervisors can now click yellow building footprint polygons in Survey123 forms to auto-populate `building_id` and related customer fields
+- All 7 web maps now display yellow building footprint polygons from `Nigeria_Building_Footprints`
+- Forms no longer throw `FormLogicError` on initialization
+
+### Technical Notes
+- The one-to-many relationship class `Building_Footprints_Customers` (linking `Nigeria_Building_Footprints.building_id` → `Customer_Layer_gdb`) is leveraged in the Survey123 forms via `pulldata("@layer", "getValueAt", "attributes.FIELD", CUSTOMER_URL, ${current_location}, concat("building_id='", ${building_id}, "'"))` syntax
+- Yellow renderer: fill `[255, 255, 0, 180]`, outline `[255, 165, 0, 255]`, width 1px
